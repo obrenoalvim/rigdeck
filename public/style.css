@@ -1838,3 +1838,18 @@ body {
 @media (max-width: 480px) {
   .mixer-tab { padding: 7px 8px; font-size: 11px; letter-spacing: 0.03em; }
 }
+
+.tile.drag-source { opacity: 0.25; }
+
+.tile-ghost {
+  opacity: 0.9;
+  transform: scale(1.05);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+  transition: none;
+  animation: none;
+}
+
+body.tile-dragging, body.tile-dragging * {
+  user-select: none;
+  cursor: grabbing;
+}
