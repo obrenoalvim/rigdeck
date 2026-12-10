@@ -29,6 +29,7 @@ import {
   setVoiceEffect,
 } from './lib/audio.js';
 import { sendObsRequest } from './lib/obs.js';
+import { decideEqAction, normalizeProcessName, type EqAutoState, type EqRule } from './lib/eq-auto.js';
 import type { Monitor, Preset, Program, Sound } from './types.js';
 
 process.on('uncaughtException', (err) => logError('uncaughtException', err.stack ?? err));
@@ -46,6 +47,7 @@ interface EqPreset {
   bands: number[];
 }
 const eqPresetsStore = createStore<EqPreset>(process.env.EQ_PRESETS_FILE ?? path.join(PROJECT_ROOT, 'eq-presets.json'));
+const eqRulesStore = createStore<EqRule>(process.env.EQ_RULES_FILE ?? path.join(PROJECT_ROOT, 'eq-rules.json'));
 const GET_PROGRAMS_SCRIPT = path.join(PROJECT_ROOT, 'scripts', 'get-programs.ps1');
 
 function runPowershell<T>(scriptPath: string, parse: (stdout: string) => T): Promise<T> {
@@ -371,6 +373,27 @@ app.delete<{ Params: { id: string } }>('/api/audio/eq/presets/:id', async (reque
   return { ok: true };
 });
 
+app.get('/api/audio/eq/rules', async () => eqRulesStore.list());
+
+app.post<{ Body: { process?: unknown; presetName?: unknown; bands?: unknown } }>('/api/audio/eq/rules', async (request, reply) => {
+  let procName: string;
+  let preset: { name: string; bands: number[] };
+  try {
+    procName = normalizeProcessName(request.body.process);
+    preset = normalizeEqPreset({ name: request.body.presetName, bands: request.body.bands });
+  } catch (e) {
+    return reply.code(400).send({ error: (e as Error).message });
+  }
+  const existing = eqRulesStore.list().find((r) => r.process === procName);
+  if (existing) return eqRulesStore.update(existing.id, { presetName: preset.name, bands: preset.bands });
+  return eqRulesStore.create({ id: randomUUID(), process: procName, presetName: preset.name, bands: preset.bands });
+});
+
+app.delete<{ Params: { id: string } }>('/api/audio/eq/rules/:id', async (request) => {
+  eqRulesStore.remove(request.params.id);
+  return { ok: true };
+});
+
 app.get('/api/audio/voice', async () => getVoiceState());
 
 app.post<{ Body: { voice?: string; pitch?: number; enabled?: boolean } }>('/api/audio/voice', async (request, reply) => {
@@ -519,6 +542,31 @@ if (process.env.NODE_ENV !== 'test') {
     }
     log(`rigdeck server on ${address}`);
   });
+
+  let eqAutoState: EqAutoState = { activeRuleId: null, savedBands: null };
+  let eqAutoBusy = false;
+  async function eqAutoTick(): Promise<void> {
+    const rules = eqRulesStore.list();
+    if (rules.length === 0 && !eqAutoState.activeRuleId) return;
+    const eq = getEqState();
+    if (!eq.installed) return;
+    const names: string[] = JSON.parse(await runPsScript('fast', 'get-process-names.ps1'));
+    const running = new Set(names.map((n) => n.toLowerCase()));
+    const { apply, next } = decideEqAction(rules, running, eqAutoState, eq.bands);
+    if (apply) setEq(apply);
+    eqAutoState = next;
+  }
+  setInterval(async () => {
+    if (eqAutoBusy) return;
+    eqAutoBusy = true;
+    try {
+      await eqAutoTick();
+    } catch (e) {
+      logError('EQ automatico falhou:', (e as Error).message);
+    } finally {
+      eqAutoBusy = false;
+    }
+  }, 3000);
 }
 
 export { app };

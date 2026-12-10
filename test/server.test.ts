@@ -12,6 +12,8 @@ const tempFile = path.join(os.tmpdir(), `server-test-presets-${Date.now()}.json`
 process.env.PRESETS_FILE = tempFile;
 const eqPresetsTempFile = path.join(os.tmpdir(), `server-test-eq-presets-${Date.now()}.json`);
 process.env.EQ_PRESETS_FILE = eqPresetsTempFile;
+const eqRulesTempFile = path.join(os.tmpdir(), `server-test-eq-rules-${Date.now()}.json`);
+process.env.EQ_RULES_FILE = eqRulesTempFile;
 process.env.NODE_ENV = 'test';
 
 const { app } = await import('../src/server.js');
@@ -29,6 +31,7 @@ test.after(async () => {
   await app.close();
   fs.rmSync(tempFile, { force: true });
   fs.rmSync(eqPresetsTempFile, { force: true });
+  fs.rmSync(eqRulesTempFile, { force: true });
   fs.rmSync(fsFolderDir, { recursive: true, force: true });
 });
 
@@ -262,6 +265,39 @@ test('EQ presets: cria, sobrescreve pelo nome, valida e remove', async () => {
   const del = await (await api(`/api/audio/eq/presets/${preset.id}`, { method: 'DELETE' })).json();
   assert.strictEqual(del.ok, true);
   list = await (await api('/api/audio/eq/presets')).json();
+  assert.deepStrictEqual(list, []);
+});
+
+test('EQ regras: cria, sobrescreve por processo, valida e remove', async () => {
+  const created = await api('/api/audio/eq/rules', {
+    method: 'POST',
+    body: JSON.stringify({ process: 'CS2.exe', presetName: 'Jogo', bands: [1, 2, 3, 4, 5, 6, 7, 8] }),
+  });
+  assert.strictEqual(created.status, 200);
+  const rule = await created.json();
+  assert.ok(rule.id);
+
+  const overwritten = await (
+    await api('/api/audio/eq/rules', {
+      method: 'POST',
+      body: JSON.stringify({ process: 'cs2', presetName: 'Outro', bands: [0, 0, 0, 0, 0, 0, 0, 0] }),
+    })
+  ).json();
+  assert.strictEqual(overwritten.id, rule.id);
+
+  let list = await (await api('/api/audio/eq/rules')).json();
+  assert.strictEqual(list.length, 1);
+  assert.strictEqual(list[0].presetName, 'Outro');
+
+  const invalid = await api('/api/audio/eq/rules', {
+    method: 'POST',
+    body: JSON.stringify({ process: '', presetName: 'Jogo', bands: [0, 0, 0, 0, 0, 0, 0, 0] }),
+  });
+  assert.strictEqual(invalid.status, 400);
+
+  const del = await (await api(`/api/audio/eq/rules/${rule.id}`, { method: 'DELETE' })).json();
+  assert.strictEqual(del.ok, true);
+  list = await (await api('/api/audio/eq/rules')).json();
   assert.deepStrictEqual(list, []);
 });
 
