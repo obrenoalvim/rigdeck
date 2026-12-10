@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { showToast } from './toast.js';
+import { createLatestSender } from './volume-sender.js';
 
 const modal = document.getElementById('audio-mixer');
 const channelsEl = document.getElementById('audio-channels');
@@ -9,8 +10,15 @@ const soundsEl = document.getElementById('audio-sounds');
 let pollTimer = null;
 let meterSource = null;
 let dragging = false;
+let lastInput = 0;
 const debounceTimers = new Map();
 const meterEls = new Map();
+const volumeHandlers = new Map();
+const volumeSender = createLatestSender(
+  (key, v) => volumeHandlers.get(key)(v),
+  (e) => showToast(`Erro ajustando volume: ${e.message}`, false)
+);
+const isHolding = () => dragging || volumeSender.busy() || Date.now() - lastInput < 1000;
 
 function debounce(key, fn, delay = 120) {
   clearTimeout(debounceTimers.get(key));
@@ -80,11 +88,16 @@ function buildChannelStrip({ key, label, icon, iconPath, volume, muted, onVolume
   slider.max = 100;
   slider.value = volume;
   slider.setAttribute('aria-label', `Volume de ${label}`);
+  volumeHandlers.set(key, onVolume);
   slider.addEventListener('pointerdown', () => { dragging = true; });
-  slider.addEventListener('pointerup', () => { dragging = false; });
+  const endDrag = () => { dragging = false; };
+  slider.addEventListener('pointerup', endDrag);
+  slider.addEventListener('pointercancel', endDrag);
+  slider.addEventListener('lostpointercapture', endDrag);
   slider.addEventListener('input', () => {
     valEl.textContent = `${slider.value}%`;
-    debounce(`vol-${key}`, () => onVolume(Number(slider.value)).catch((e) => showToast(`Erro ajustando volume: ${e.message}`, false)));
+    lastInput = Date.now();
+    volumeSender.set(key, Number(slider.value));
   });
   faderWrap.appendChild(slider);
 
@@ -108,7 +121,7 @@ function buildChannelStrip({ key, label, icon, iconPath, volume, muted, onVolume
 }
 
 async function refreshAudioState() {
-  if (dragging) return;
+  if (isHolding()) return;
   let state;
   try {
     state = await api('/audio');
@@ -116,6 +129,7 @@ async function refreshAudioState() {
     showToast(`Erro lendo áudio: ${e.message}`, false);
     return;
   }
+  if (isHolding()) return;
   meterEls.clear();
   channelsEl.innerHTML = '';
 
