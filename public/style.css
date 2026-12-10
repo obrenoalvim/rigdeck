@@ -1776,3 +1776,12 @@ body {
 .eq-fader .audio-slider.vertical { width: 140px; }
 .eq-val { font-size: 11px; color: var(--ch); font-variant-numeric: tabular-nums; min-height: 14px; }
 .eq-freq { font-family: var(--font-display); font-size: 11px; letter-spacing: 0.06em; color: var(--text-dim); }
+
+@media (max-width: 480px) {
+  .eq-bands {
+    display: grid;
+    grid-template-columns: repeat(4, 48px);
+    justify-content: center;
+    row-gap: 14px;
+  }
+}
