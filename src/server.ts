@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { createStore, reorderSiblings } from './lib/presets-store.js';
 import { parseMonitorsOutput } from './lib/monitors.js';
 import { parseProgramsOutput } from './lib/programs.js';
-import { runPreset, killPreset, killByPath, playSound, sendKey } from './lib/executor.js';
+import { runPreset, killPreset, killByPath, killByPid, playSound, sendKey } from './lib/executor.js';
+import { getOpenApps, canKill } from './lib/apps.js';
 import { runPsScript } from './lib/ps-worker.js';
 import { launch } from './lib/launch.js';
 import { extractIcon } from './lib/icons.js';
@@ -207,6 +208,46 @@ app.post('/api/programs/refresh', async (_request, reply) => {
   } catch (e) {
     const err = e as Error;
     logError('POST /api/programs/refresh failed:', err.message);
+    return reply.code(500).send({ error: err.message });
+  }
+});
+
+app.get('/api/apps', async (_request, reply) => {
+  try {
+    return await getOpenApps();
+  } catch (e) {
+    const err = e as Error;
+    logError('GET /api/apps failed:', err.message);
+    return reply.code(500).send({ error: err.message });
+  }
+});
+
+app.post<{ Params: { pid: string } }>('/api/apps/:pid/close', async (request, reply) => {
+  const pid = Number(request.params.pid);
+  try {
+    const found = (await getOpenApps()).find((a) => a.pid === pid);
+    if (!found) return reply.code(404).send({ error: 'app nao encontrado' });
+    log(`apps/close: pid ${pid} (${found.processName}), ${found.hwnds.length} janela(s)`);
+    for (const hwnd of found.hwnds) await runPsScript('fast', 'close-window.ps1', { Hwnd: hwnd });
+    return { ok: true, closed: found.hwnds.length };
+  } catch (e) {
+    const err = e as Error;
+    logError(`POST /api/apps/${pid}/close failed:`, err.message);
+    return reply.code(500).send({ error: err.message });
+  }
+});
+
+app.post<{ Params: { pid: string } }>('/api/apps/:pid/kill', async (request, reply) => {
+  const pid = Number(request.params.pid);
+  try {
+    const found = (await getOpenApps()).find((a) => a.pid === pid);
+    if (!found) return reply.code(404).send({ error: 'app nao encontrado' });
+    if (!canKill(found, process.pid)) return reply.code(400).send({ error: 'processo protegido do Windows' });
+    log(`apps/kill: pid ${pid} (${found.processName})`);
+    return await killByPid(pid);
+  } catch (e) {
+    const err = e as Error;
+    logError(`POST /api/apps/${pid}/kill failed:`, err.message);
     return reply.code(500).send({ error: err.message });
   }
 });

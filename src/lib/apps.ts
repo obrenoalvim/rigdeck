@@ -1,0 +1,46 @@
+import { runPsScript } from './ps-worker.js';
+
+export interface WindowRow {
+  hwnd: number;
+  pid: number;
+  title: string;
+  processName: string;
+  exePath: string | null;
+}
+
+export interface OpenApp {
+  pid: number;
+  processName: string;
+  exePath: string | null;
+  titles: string[];
+  hwnds: number[];
+}
+
+export const HIDDEN_PROCESSES = ['applicationframehost', 'textinputhost', 'shellexperiencehost', 'searchhost', 'startmenuexperiencehost', 'lockapp'];
+export const PROTECTED_PROCESSES = ['explorer', 'csrss', 'winlogon', 'dwm', 'lsass', 'services', 'svchost', 'system', 'smss', 'wininit'];
+
+export function groupApps(rows: WindowRow[], selfPid: number): OpenApp[] {
+  const byPid = new Map<number, OpenApp>();
+  for (const row of rows) {
+    if (row.pid === selfPid) continue;
+    if (HIDDEN_PROCESSES.includes(row.processName.toLowerCase())) continue;
+    let app = byPid.get(row.pid);
+    if (!app) {
+      app = { pid: row.pid, processName: row.processName, exePath: row.exePath, titles: [], hwnds: [] };
+      byPid.set(row.pid, app);
+    }
+    app.titles.push(row.title);
+    app.hwnds.push(row.hwnd);
+  }
+  return [...byPid.values()].sort((a, b) =>
+    a.processName.localeCompare(b.processName, undefined, { sensitivity: 'base' })
+  );
+}
+
+export function canKill(app: OpenApp, selfPid: number): boolean {
+  return app.pid !== selfPid && !PROTECTED_PROCESSES.includes(app.processName.toLowerCase());
+}
+
+export async function getOpenApps(): Promise<OpenApp[]> {
+  return groupApps(JSON.parse(await runPsScript('fast', 'list-windows.ps1')), process.pid);
+}
