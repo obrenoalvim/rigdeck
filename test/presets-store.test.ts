@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createStore } from '../src/lib/presets-store.js';
+import { createStore, reorderSiblings } from '../src/lib/presets-store.js';
 
 function tempFile(): string {
   return path.join(os.tmpdir(), `presets-test-${Date.now()}-${Math.random()}.json`);
@@ -45,6 +45,24 @@ test('remove tira o preset da lista', () => {
   assert.strictEqual(store.remove('a'), true);
   assert.deepStrictEqual(store.list(), []);
   assert.strictEqual(store.remove('a'), false);
+});
+
+test('reorderSiblings reordena so os irmaos, mantendo posicoes dos outros', () => {
+  const list = [
+    { id: 'A', parentId: null },
+    { id: 'B', parentId: null },
+    { id: 'X', parentId: 'F' },
+    { id: 'C', parentId: null },
+  ];
+  assert.deepStrictEqual(
+    reorderSiblings(list, null, ['C', 'A', 'B']).map((p) => p.id),
+    ['C', 'A', 'X', 'B']
+  );
+  assert.deepStrictEqual(
+    reorderSiblings(list, 'F', ['X']).map((p) => p.id),
+    ['A', 'B', 'X', 'C']
+  );
+  assert.throws(() => reorderSiblings(list, null, ['A', 'B']), { message: 'lista nao bate com os itens da pasta' });
 });
 
 test('replaceAll troca a lista inteira (import)', () => {

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { createStore } from './lib/presets-store.js';
+import { createStore, reorderSiblings } from './lib/presets-store.js';
 import { parseMonitorsOutput } from './lib/monitors.js';
 import { parseProgramsOutput } from './lib/programs.js';
 import { runPreset, killPreset, killByPath, playSound, sendKey } from './lib/executor.js';
@@ -163,6 +163,21 @@ app.post<{ Params: { id: string }; Body: { direction?: string } }>('/api/presets
   [list[idx], list[otherIdx]] = [list[otherIdx], list[idx]];
   store.replaceAll(list);
   return list;
+});
+
+app.post<{ Body: { parentId?: string | null; ids?: unknown } }>('/api/presets/reorder', async (request, reply) => {
+  const { parentId, ids } = request.body;
+  if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string')) {
+    return reply.code(400).send({ error: 'ids invalido' });
+  }
+  let result: Preset[];
+  try {
+    result = reorderSiblings(store.list(), parentId ?? null, ids);
+  } catch (e) {
+    return reply.code(400).send({ error: (e as Error).message });
+  }
+  store.replaceAll(result);
+  return result;
 });
 
 app.get('/api/monitors', async (_request, reply) => {

@@ -182,6 +182,34 @@ test('POST /api/presets/:id/move troca de posicao só com os irmãos (mesma pare
   assert.strictEqual(notFound.status, 404);
 });
 
+test('POST /api/presets/reorder troca a ordem dos irmaos; id faltando da 400', async () => {
+  await api('/api/import', {
+    method: 'POST',
+    body: JSON.stringify([
+      { id: 'r1', name: 'Um', parentId: null, steps: [] },
+      { id: 'r2', name: 'Dois', parentId: null, steps: [] },
+      { id: 'r3', name: 'Tres', parentId: null, steps: [] },
+    ]),
+  });
+
+  const ok = await api('/api/presets/reorder', {
+    method: 'POST',
+    body: JSON.stringify({ parentId: null, ids: ['r3', 'r2', 'r1'] }),
+  });
+  assert.strictEqual(ok.status, 200);
+  const list = await (await api('/api/presets')).json();
+  assert.deepStrictEqual(
+    list.map((p: { id: string }) => p.id),
+    ['r3', 'r2', 'r1']
+  );
+
+  const missing = await api('/api/presets/reorder', {
+    method: 'POST',
+    body: JSON.stringify({ parentId: null, ids: ['r3', 'r2'] }),
+  });
+  assert.strictEqual(missing.status, 400);
+});
+
 test('POST /api/presets kind fs-folder exige path valido apontando pra pasta existente', async () => {
   const semPath = await api('/api/presets', {
     method: 'POST',

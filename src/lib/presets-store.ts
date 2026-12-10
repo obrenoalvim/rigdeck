@@ -3,6 +3,25 @@ import type { Preset } from '../types.js';
 
 const backupPath = (p: string) => `${p}.bak`;
 
+export function reorderSiblings<T extends { id: string; parentId?: string | null }>(
+  list: T[],
+  parentId: string | null,
+  ids: string[]
+): T[] {
+  const positions: number[] = [];
+  list.forEach((item, i) => {
+    if ((item.parentId ?? null) === parentId) positions.push(i);
+  });
+  const byId = new Map(positions.map((i) => [list[i].id, list[i]]));
+  const sameSet = ids.length === positions.length && new Set(ids).size === ids.length && ids.every((id) => byId.has(id));
+  if (!sameSet) throw new Error('lista nao bate com os itens da pasta');
+  const result = [...list];
+  positions.forEach((pos, k) => {
+    result[pos] = byId.get(ids[k])!;
+  });
+  return result;
+}
+
 export function createStore<T extends { id: string } = Preset>(filePath: string) {
   function load(): T[] {
     if (!fs.existsSync(filePath)) return [];
