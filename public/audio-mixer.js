@@ -553,7 +553,7 @@ function buildGraphicEq(gains) {
       showToast('Digita o nome do processo.', false);
       return;
     }
-    const preset = [...RECOMMENDED_EQ, ...presets].find((p) => p.name === presetSelect.value);
+    const { preset } = chipPresets[presetSelect.selectedIndex];
     try {
       await api('/audio/eq/rules', {
         method: 'POST',
