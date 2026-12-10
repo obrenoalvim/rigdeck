@@ -1768,3 +1768,11 @@ body {
 @media (max-height: 430px) {
   #grid { flex: 1 1 auto; }
 }
+
+.eq-panel { display: flex; flex-direction: column; align-items: center; gap: 12px; --ch: var(--accent); }
+.eq-bands { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; padding: 12px; border-radius: 14px; border: 1px solid #000; background: linear-gradient(180deg, #1b1e23, #0f1114); }
+.eq-band { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 48px; }
+.eq-fader { width: 44px; height: 140px; }
+.eq-fader .audio-slider.vertical { width: 140px; }
+.eq-val { font-size: 11px; color: var(--ch); font-variant-numeric: tabular-nums; min-height: 14px; }
+.eq-freq { font-family: var(--font-display); font-size: 11px; letter-spacing: 0.06em; color: var(--text-dim); }

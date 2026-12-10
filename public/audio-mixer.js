@@ -266,6 +266,71 @@ function buildEqRow(label, value, onChange, min = -12, max = 12) {
   return cell;
 }
 
+const EQ_BANDS = [100, 200, 400, 800, 1600, 3200, 6400, 12800];
+const EQ_LABELS = ['100', '200', '400', '800', '1,6k', '3,2k', '6,4k', '12,8k'];
+
+function buildGraphicEq(gains) {
+  const panel = document.createElement('div');
+  panel.className = 'eq-panel';
+  const bandsEl = document.createElement('div');
+  bandsEl.className = 'eq-bands';
+  const sliders = [];
+
+  const send = () =>
+    api('/audio/eq', { method: 'POST', body: JSON.stringify({ bands: sliders.map((s) => Number(s.value)) }) });
+  const fmt = (v) => `${v > 0 ? '+' : ''}${v}dB`;
+
+  EQ_BANDS.forEach((_, i) => {
+    const band = document.createElement('div');
+    band.className = 'eq-band';
+
+    const val = document.createElement('span');
+    val.className = 'eq-val';
+    val.textContent = fmt(gains[i]);
+
+    const faderWrap = document.createElement('div');
+    faderWrap.className = 'fader-wrap eq-fader';
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    slider.className = 'audio-slider vertical';
+    slider.min = -12;
+    slider.max = 12;
+    slider.step = 1;
+    slider.value = gains[i];
+    slider.setAttribute('aria-label', `Banda ${EQ_LABELS[i]}Hz`);
+    slider.addEventListener('input', () => {
+      val.textContent = fmt(Number(slider.value));
+      debounce('eq', () => send().catch((e) => showToast(`Erro no EQ: ${e.message}`, false)), 150);
+    });
+    faderWrap.addEventListener('dblclick', () => {
+      slider.value = 0;
+      slider.dispatchEvent(new Event('input'));
+    });
+    faderWrap.appendChild(slider);
+    sliders.push(slider);
+    adjustOnWheel(band, slider, 1);
+
+    const freq = document.createElement('span');
+    freq.className = 'eq-freq';
+    freq.textContent = EQ_LABELS[i];
+
+    band.append(val, faderWrap, freq);
+    bandsEl.appendChild(band);
+  });
+
+  const resetBtn = document.createElement('button');
+  resetBtn.className = 'btn-ghost small';
+  resetBtn.textContent = 'ZERAR';
+  resetBtn.onclick = () =>
+    sliders.forEach((s) => {
+      s.value = 0;
+      s.dispatchEvent(new Event('input'));
+    });
+
+  panel.append(bandsEl, resetBtn);
+  return panel;
+}
+
 async function refreshEq() {
   let eq;
   try {
@@ -307,12 +372,7 @@ async function refreshEq() {
     return;
   }
 
-  eqEl.appendChild(
-    buildEqRow('GRAVES', eq.bass, (bass) => api('/audio/eq', { method: 'POST', body: JSON.stringify({ bass }) }))
-  );
-  eqEl.appendChild(
-    buildEqRow('AGUDOS', eq.treble, (treble) => api('/audio/eq', { method: 'POST', body: JSON.stringify({ treble }) }))
-  );
+  eqEl.appendChild(buildGraphicEq(eq.bands));
 }
 
 
