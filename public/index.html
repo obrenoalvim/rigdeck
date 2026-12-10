@@ -58,6 +58,7 @@
     <span class="media-sep"></span>
     <button class="media-btn" id="open-audio-mixer" title="Mixer de som" aria-label="Mixer de som">🎚️</button>
     <button class="media-btn" id="open-screens" title="Ver telas do PC" aria-label="Ver telas do PC">🖥️</button>
+    <button class="media-btn" id="open-apps" title="Apps abertos" aria-label="Apps abertos">🗂️</button>
   </footer>
 
   <datalist id="programs-list"></datalist>
@@ -165,6 +166,17 @@
       <div class="editor-actions">
         <button class="btn-solid" id="screens-refresh">🔄 ATUALIZAR</button>
         <button class="btn-ghost" id="screens-close">FECHAR</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="apps">
+    <div class="editor-inner">
+      <h2><span class="tag">APPS</span> Apps abertos</h2>
+      <div id="apps-list" class="apps-list"></div>
+      <div class="editor-actions">
+        <button class="btn-solid" id="apps-refresh">🔄 ATUALIZAR</button>
+        <button class="btn-ghost" id="apps-close">FECHAR</button>
       </div>
     </div>
   </section>

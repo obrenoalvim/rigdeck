@@ -556,7 +556,7 @@ header h1 span {
   border-radius: 12px;
 }
 
-#editor, #audio-mixer, #screens {
+#editor, #audio-mixer, #screens, #apps {
   display: none;
   position: fixed;
   inset: 0;
@@ -566,7 +566,7 @@ header h1 span {
   overflow-y: auto;
 }
 
-#editor.open, #audio-mixer.open, #screens.open {
+#editor.open, #audio-mixer.open, #screens.open, #apps.open {
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -1855,3 +1855,12 @@ body.tile-dragging, body.tile-dragging * {
 }
 
 body.tile-dragging #grid { scroll-snap-type: none; }
+
+.apps-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.app-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--edge); }
+.app-row.stuck { border-color: var(--fail); }
+.app-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.app-name { font-size: 13px; color: var(--text); }
+.app-title { font-size: 11px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-actions { display: flex; gap: 6px; }
+.btn-ghost.danger { border-color: var(--fail); color: var(--fail); }
