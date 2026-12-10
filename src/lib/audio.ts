@@ -131,6 +131,14 @@ export function clampDb(v: unknown, fallback: number, min = -12, max = 12): numb
   return Math.max(min, Math.min(max, n));
 }
 
+export function normalizeEqPreset(body: unknown): { name: string; bands: number[] } {
+  const { name, bands } = (body ?? {}) as { name?: unknown; bands?: unknown };
+  const trimmed = typeof name === 'string' ? name.trim() : '';
+  if (trimmed.length < 1 || trimmed.length > 40) throw new Error('nome do preset obrigatorio (ate 40 caracteres)');
+  if (!Array.isArray(bands) || bands.length !== EQ_BANDS.length) throw new Error('bands precisa ter 8 valores');
+  return { name: trimmed, bands: bands.map((v) => Math.round(clampDb(v, 0))) };
+}
+
 const EQ_BLOCK_START = '# rigdeck-eq (gerenciado pelo rigdeck, nao edite a mao)';
 const EQ_BLOCK_END = '# /rigdeck-eq';
 const EQ_BLOCK_RE = /# rigdeck-eq \(gerenciado pelo rigdeck, nao edite a mao\)[\s\S]*?# \/rigdeck-eq\n?/;

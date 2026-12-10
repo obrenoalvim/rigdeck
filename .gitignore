@@ -2,6 +2,7 @@ node_modules/
 dist/
 presets.json
 sounds.json
+eq-presets.json
 *.bak
 icon-cache/
 server.log

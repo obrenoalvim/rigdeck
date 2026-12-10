@@ -24,6 +24,7 @@ import {
   subscribeMeters,
   getEqState,
   setEq,
+  normalizeEqPreset,
   getVoiceState,
   setVoiceEffect,
 } from './lib/audio.js';
@@ -39,6 +40,12 @@ const SERVER_VERSION = String(Date.now());
 const PROJECT_ROOT = path.join(__dirname, '..');
 const store = createStore<Preset>(process.env.PRESETS_FILE ?? path.join(PROJECT_ROOT, 'presets.json'));
 const soundsStore = createStore<Sound>(process.env.SOUNDS_FILE ?? path.join(PROJECT_ROOT, 'sounds.json'));
+interface EqPreset {
+  id: string;
+  name: string;
+  bands: number[];
+}
+const eqPresetsStore = createStore<EqPreset>(process.env.EQ_PRESETS_FILE ?? path.join(PROJECT_ROOT, 'eq-presets.json'));
 const GET_PROGRAMS_SCRIPT = path.join(PROJECT_ROOT, 'scripts', 'get-programs.ps1');
 
 function runPowershell<T>(scriptPath: string, parse: (stdout: string) => T): Promise<T> {
@@ -343,6 +350,25 @@ app.post<{ Body: { bands?: unknown } }>('/api/audio/eq', async (request, reply) 
     logError('POST /api/audio/eq failed:', err.message);
     return reply.code(500).send({ error: err.message });
   }
+});
+
+app.get('/api/audio/eq/presets', async () => eqPresetsStore.list());
+
+app.post<{ Body: { name?: unknown; bands?: unknown } }>('/api/audio/eq/presets', async (request, reply) => {
+  let input: { name: string; bands: number[] };
+  try {
+    input = normalizeEqPreset(request.body);
+  } catch (e) {
+    return reply.code(400).send({ error: (e as Error).message });
+  }
+  const existing = eqPresetsStore.list().find((p) => p.name.toLowerCase() === input.name.toLowerCase());
+  if (existing) return eqPresetsStore.update(existing.id, { bands: input.bands });
+  return eqPresetsStore.create({ id: randomUUID(), name: input.name, bands: input.bands });
+});
+
+app.delete<{ Params: { id: string } }>('/api/audio/eq/presets/:id', async (request) => {
+  eqPresetsStore.remove(request.params.id);
+  return { ok: true };
 });
 
 app.get('/api/audio/voice', async () => getVoiceState());

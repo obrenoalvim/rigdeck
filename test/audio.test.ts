@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { parseAudioStateOutput, clampDb, eqBlock, parseEqBlock, buildVoiceArgs } from '../src/lib/audio.js';
+import { parseAudioStateOutput, clampDb, eqBlock, parseEqBlock, buildVoiceArgs, normalizeEqPreset } from '../src/lib/audio.js';
 
 test('normaliza master, mic e sessoes', () => {
   const out = parseAudioStateOutput(
@@ -70,6 +70,23 @@ test('parseEqBlock ignora conteudo fora do bloco marcado', () => {
 test('parseEqBlock de bloco antigo (LSC/HSC) devolve zeros', () => {
   const content = '# rigdeck-eq (gerenciado pelo rigdeck, nao edite a mao)\nFilter: ON LSC Fc 150 Hz Gain 3 dB\n# /rigdeck-eq\n';
   assert.deepStrictEqual(parseEqBlock(content), [0, 0, 0, 0, 0, 0, 0, 0]);
+});
+
+test('normalizeEqPreset trima nome e limita bands ao range', () => {
+  assert.deepStrictEqual(normalizeEqPreset({ name: ' Jogo ', bands: [20, -6, 3, 4, 5, 0, 0, -2] }), {
+    name: 'Jogo',
+    bands: [12, -6, 3, 4, 5, 0, 0, -2],
+  });
+});
+
+test('normalizeEqPreset rejeita nome vazio ou longo', () => {
+  const bands = [0, 0, 0, 0, 0, 0, 0, 0];
+  assert.throws(() => normalizeEqPreset({ name: '', bands }), /nome do preset obrigatorio/);
+  assert.throws(() => normalizeEqPreset({ name: 'x'.repeat(41), bands }), /nome do preset obrigatorio/);
+});
+
+test('normalizeEqPreset rejeita bands com tamanho errado', () => {
+  assert.throws(() => normalizeEqPreset({ name: 'x', bands: [1] }), /bands precisa ter 8 valores/);
 });
 
 test('buildVoiceArgs -- preset de voz', () => {

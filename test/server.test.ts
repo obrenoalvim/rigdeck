@@ -10,6 +10,8 @@ fs.mkdirSync(path.join(fsFolderDir, 'sub'));
 
 const tempFile = path.join(os.tmpdir(), `server-test-presets-${Date.now()}.json`);
 process.env.PRESETS_FILE = tempFile;
+const eqPresetsTempFile = path.join(os.tmpdir(), `server-test-eq-presets-${Date.now()}.json`);
+process.env.EQ_PRESETS_FILE = eqPresetsTempFile;
 process.env.NODE_ENV = 'test';
 
 const { app } = await import('../src/server.js');
@@ -26,6 +28,7 @@ test.before(async () => {
 test.after(async () => {
   await app.close();
   fs.rmSync(tempFile, { force: true });
+  fs.rmSync(eqPresetsTempFile, { force: true });
   fs.rmSync(fsFolderDir, { recursive: true, force: true });
 });
 
@@ -224,6 +227,42 @@ test('POST /api/fs/open 404 se arquivo nao existe', async () => {
     body: JSON.stringify({ path: path.join(fsFolderDir, 'nao-existe.txt') }),
   });
   assert.strictEqual(notFound.status, 404);
+});
+
+test('EQ presets: cria, sobrescreve pelo nome, valida e remove', async () => {
+  const created = await api('/api/audio/eq/presets', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'Jogo', bands: [1, 2, 3, 4, 5, 6, 7, 8] }),
+  });
+  assert.strictEqual(created.status, 200);
+  const preset = await created.json();
+  assert.ok(preset.id);
+
+  let list = await (await api('/api/audio/eq/presets')).json();
+  assert.strictEqual(list.length, 1);
+
+  const overwritten = await (
+    await api('/api/audio/eq/presets', {
+      method: 'POST',
+      body: JSON.stringify({ name: ' jogo ', bands: [-1, -2, -3, -4, -5, -6, -7, -8] }),
+    })
+  ).json();
+  assert.strictEqual(overwritten.id, preset.id);
+
+  list = await (await api('/api/audio/eq/presets')).json();
+  assert.strictEqual(list.length, 1);
+  assert.deepStrictEqual(list[0].bands, [-1, -2, -3, -4, -5, -6, -7, -8]);
+
+  const invalid = await api('/api/audio/eq/presets', {
+    method: 'POST',
+    body: JSON.stringify({ name: '', bands: [0, 0, 0, 0, 0, 0, 0, 0] }),
+  });
+  assert.strictEqual(invalid.status, 400);
+
+  const del = await (await api(`/api/audio/eq/presets/${preset.id}`, { method: 'DELETE' })).json();
+  assert.strictEqual(del.ok, true);
+  list = await (await api('/api/audio/eq/presets')).json();
+  assert.deepStrictEqual(list, []);
 });
 
 test('POST /api/fs/kill 400 sem path', async () => {
