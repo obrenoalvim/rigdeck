@@ -3,6 +3,7 @@ dist/
 presets.json
 sounds.json
 eq-presets.json
+eq-rules.json
 *.bak
 icon-cache/
 server.log
