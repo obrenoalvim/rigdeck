@@ -40,16 +40,20 @@ async function withButtons(btns, task) {
 }
 
 async function closeApp(app, btns) {
+  let ok = false;
   await withButtons(btns, async () => {
     try {
       await api(`/apps/${app.pid}/close`, { method: 'POST' });
-      requested.add(app.pid);
+      ok = true;
       showToast(`Pedi pra fechar ${app.processName}.`);
     } catch (e) {
       showToast(`Erro fechando ${app.processName}: ${e.message}`, false);
     }
   });
-  setTimeout(loadList, 2500);
+  setTimeout(() => {
+    if (ok) requested.add(app.pid);
+    loadList();
+  }, 2500);
 }
 
 async function forceApp(app, btns) {
