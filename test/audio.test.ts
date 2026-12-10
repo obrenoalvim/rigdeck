@@ -47,19 +47,29 @@ test('clampDb aceita range customizado', () => {
   assert.strictEqual(clampDb(-20, 0, -15, 15), -15);
 });
 
+test('eqBlock gera GraphicEQ com preamp negativo do maior ganho', () => {
+  assert.strictEqual(
+    eqBlock([-6, -6, 3, 4, 5, 0, 0, -2]),
+    '# rigdeck-eq (gerenciado pelo rigdeck, nao edite a mao)\nPreamp: -5 dB\nGraphicEQ: 100 -6; 200 -6; 400 3; 800 4; 1600 5; 3200 0; 6400 0; 12800 -2\n# /rigdeck-eq\n'
+  );
+});
+
+test('eqBlock sem ganho positivo escreve Preamp: 0 dB', () => {
+  assert.ok(eqBlock([-1, -2, 0, 0, 0, 0, 0, 0]).includes('Preamp: 0 dB\n'));
+});
+
 test('eqBlock/parseEqBlock roundtrip', () => {
-  const block = eqBlock(3, -2);
-  assert.deepStrictEqual(parseEqBlock(block), { bass: 3, treble: -2 });
+  const gains = [-6, -6, 3, 4, 5, 0, 0, -2];
+  assert.deepStrictEqual(parseEqBlock(eqBlock(gains)), gains);
 });
 
 test('parseEqBlock ignora conteudo fora do bloco marcado', () => {
-  const content = 'Include: peace.txt\nFilter: ON LSC Fc 100 Hz Gain 99 dB\n';
-  assert.deepStrictEqual(parseEqBlock(content), { bass: 0, treble: 0 });
+  assert.deepStrictEqual(parseEqBlock('GraphicEQ: 100 9\n'), [0, 0, 0, 0, 0, 0, 0, 0]);
 });
 
-test('parseEqBlock le so o bloco marcado quando existe conteudo em volta', () => {
-  const content = `Include: peace.txt\n${eqBlock(4, -6)}Filter: ON LSC Fc 999 Hz Gain 99 dB\n`;
-  assert.deepStrictEqual(parseEqBlock(content), { bass: 4, treble: -6 });
+test('parseEqBlock de bloco antigo (LSC/HSC) devolve zeros', () => {
+  const content = '# rigdeck-eq (gerenciado pelo rigdeck, nao edite a mao)\nFilter: ON LSC Fc 150 Hz Gain 3 dB\n# /rigdeck-eq\n';
+  assert.deepStrictEqual(parseEqBlock(content), [0, 0, 0, 0, 0, 0, 0, 0]);
 });
 
 test('buildVoiceArgs -- preset de voz', () => {

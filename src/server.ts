@@ -334,11 +334,12 @@ app.get('/api/audio/eq', async (_request, reply) => {
   }
 });
 
-app.post<{ Body: { bass?: number; treble?: number } }>('/api/audio/eq', async (request, reply) => {
+app.post<{ Body: { bands?: unknown } }>('/api/audio/eq', async (request, reply) => {
   try {
-    return { ok: true, ...setEq({ bass: request.body.bass, treble: request.body.treble }) };
+    return { ok: true, bands: setEq(request.body.bands) };
   } catch (e) {
     const err = e as Error;
+    if (err.message === 'bands precisa ter 8 valores') return reply.code(400).send({ error: err.message });
     logError('POST /api/audio/eq failed:', err.message);
     return reply.code(500).send({ error: err.message });
   }

@@ -9,8 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS_DIR = path.join(__dirname, '..', '..', 'scripts');
 
 const EQ_CONFIG_PATH = 'C:\\Program Files\\EqualizerAPO\\config\\config.txt';
-const EQ_BASS_FC = 150;
-const EQ_TREBLE_FC = 8000;
+export const EQ_BANDS = [100, 200, 400, 800, 1600, 3200, 6400, 12800];
 
 const METERS_STREAM_SCRIPT = path.join(SCRIPTS_DIR, 'audio-meters-stream.ps1');
 const VOICE_EFFECT_SCRIPT = path.join(SCRIPTS_DIR, 'send-voice-effect.ps1');
@@ -136,40 +135,42 @@ const EQ_BLOCK_START = '# rigdeck-eq (gerenciado pelo rigdeck, nao edite a mao)'
 const EQ_BLOCK_END = '# /rigdeck-eq';
 const EQ_BLOCK_RE = /# rigdeck-eq \(gerenciado pelo rigdeck, nao edite a mao\)[\s\S]*?# \/rigdeck-eq\n?/;
 
-export function eqBlock(bass: number, treble: number): string {
-  return `${EQ_BLOCK_START}\nFilter: ON LSC Fc ${EQ_BASS_FC} Hz Gain ${bass} dB\nFilter: ON HSC Fc ${EQ_TREBLE_FC} Hz Gain ${treble} dB\n${EQ_BLOCK_END}\n`;
+export function eqBlock(gains: number[]): string {
+  const preamp = -Math.max(0, ...gains);
+  return `${EQ_BLOCK_START}\nPreamp: ${preamp} dB\nGraphicEQ: ${EQ_BANDS.map((f, i) => `${f} ${gains[i]}`).join('; ')}\n${EQ_BLOCK_END}\n`;
 }
 
-export function parseEqBlock(content: string): { bass: number; treble: number } {
+export function parseEqBlock(content: string): number[] {
   const block = content.match(EQ_BLOCK_RE);
-  const scope = block ? block[0] : '';
-  const bassMatch = scope.match(/ON LSC Fc [\d.]+ Hz Gain (-?[\d.]+) dB/);
-  const trebleMatch = scope.match(/ON HSC Fc [\d.]+ Hz Gain (-?[\d.]+) dB/);
-  return {
-    bass: bassMatch ? Number(bassMatch[1]) : 0,
-    treble: trebleMatch ? Number(trebleMatch[1]) : 0,
-  };
+  const line = block ? block[0].match(/^GraphicEQ: (.*)$/m) : null;
+  const byFreq = new Map<number, number>();
+  if (line) {
+    for (const pair of line[1].split(';')) {
+      const [freq, gain] = pair.trim().split(' ');
+      byFreq.set(Number(freq), Number(gain));
+    }
+  }
+  return EQ_BANDS.map((f) => byFreq.get(f) ?? 0);
 }
 
-export function getEqState(): { installed: boolean; bass: number; treble: number } {
-  if (!fs.existsSync(EQ_CONFIG_PATH)) return { installed: false, bass: 0, treble: 0 };
+export function getEqState(): { installed: boolean; bands: number[] } {
+  if (!fs.existsSync(EQ_CONFIG_PATH)) return { installed: false, bands: EQ_BANDS.map(() => 0) };
   const content = fs.readFileSync(EQ_CONFIG_PATH, 'utf8');
-  return { installed: true, ...parseEqBlock(content) };
+  return { installed: true, bands: parseEqBlock(content) };
 }
 
-export function setEq({ bass, treble }: { bass?: number | null; treble?: number | null }): { bass: number; treble: number } {
+export function setEq(bands: unknown): number[] {
   if (!fs.existsSync(EQ_CONFIG_PATH)) throw new Error('Equalizer APO nao instalado');
-  const current = getEqState();
-  const nextBass = clampDb(bass != null ? bass : current.bass, current.bass);
-  const nextTreble = clampDb(treble != null ? treble : current.treble, current.treble);
+  if (!Array.isArray(bands) || bands.length !== EQ_BANDS.length) throw new Error('bands precisa ter 8 valores');
+  const gains = bands.map((v) => Math.round(clampDb(v, 0)));
 
   const existing = fs.readFileSync(EQ_CONFIG_PATH, 'utf8');
-  const block = eqBlock(nextBass, nextTreble);
+  const block = eqBlock(gains);
   const next = EQ_BLOCK_RE.test(existing)
     ? existing.replace(EQ_BLOCK_RE, block)
     : `${existing.replace(/\n?$/, '\n')}${block}`;
   fs.writeFileSync(EQ_CONFIG_PATH, next);
-  return { bass: nextBass, treble: nextTreble };
+  return gains;
 }
 
 function runVoiceScript(args: string[]): Promise<any> {
