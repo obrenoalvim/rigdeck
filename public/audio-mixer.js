@@ -359,6 +359,13 @@ function buildGraphicEq(gains) {
       ...presets.map((preset) => ({ preset, chip: buildPresetChip(preset, false) })),
     ];
     chipPresets.forEach(({ chip }) => presetsEl.appendChild(chip));
+    presetSelect.innerHTML = '';
+    chipPresets.forEach(({ preset }) => {
+      const option = document.createElement('option');
+      option.value = preset.name;
+      option.textContent = preset.name;
+      presetSelect.appendChild(option);
+    });
     markActive();
   };
 
@@ -454,9 +461,121 @@ function buildGraphicEq(gains) {
   });
   saveRow.append(nameInput, saveBtn);
 
-  panel.append(presetsEl, bandsEl, resetBtn, saveRow);
+  const autoEl = document.createElement('div');
+  autoEl.className = 'eq-auto';
+  const autoTitle = document.createElement('h4');
+  autoTitle.textContent = 'Automático por jogo';
+  const autoHint = document.createElement('p');
+  autoHint.className = 'eq-auto-hint';
+  autoHint.textContent = 'Quando o processo abrir, o preset entra sozinho. Ao fechar, volta o EQ de antes. Vale para todo o som do PC.';
+  const rulesEl = document.createElement('div');
+  rulesEl.className = 'eq-rules';
+  const ruleAddRow = document.createElement('div');
+  ruleAddRow.className = 'eq-rule-add';
+  const processInput = document.createElement('input');
+  processInput.id = 'eq-rule-process';
+  processInput.placeholder = 'Processo, ex: cs2';
+  processInput.maxLength = 60;
+  const presetSelect = document.createElement('select');
+  presetSelect.id = 'eq-rule-preset';
+  const ruleAddBtn = document.createElement('button');
+  ruleAddBtn.className = 'btn-ghost small';
+  ruleAddBtn.textContent = 'ADICIONAR';
+  ruleAddRow.append(processInput, presetSelect, ruleAddBtn);
+  autoEl.append(autoTitle, autoHint, rulesEl, ruleAddRow);
+
+  let rules = [];
+  const buildRuleChip = (rule) => {
+    const chip = document.createElement('span');
+    chip.className = 'sound-chip eq-rule';
+
+    const label = document.createElement('span');
+    label.textContent = `${rule.process} → ${rule.presetName}`;
+
+    const del = document.createElement('span');
+    del.className = 'sound-chip-del';
+    del.textContent = '×';
+    del.title = 'Remover';
+    del.setAttribute('role', 'button');
+    del.setAttribute('tabindex', '0');
+    del.setAttribute('aria-label', `Remover regra ${rule.process}`);
+    const removeRule = async () => {
+      try {
+        await api(`/audio/eq/rules/${rule.id}`, { method: 'DELETE' });
+      } catch (err) {
+        showToast(`Erro removendo regra: ${err.message}`, false);
+        return;
+      }
+      loadRules();
+    };
+    del.onclick = (e) => {
+      e.stopPropagation();
+      removeRule();
+    };
+    del.onkeydown = (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      e.stopPropagation();
+      removeRule();
+    };
+
+    chip.append(label, del);
+    return chip;
+  };
+
+  const renderRules = () => {
+    rulesEl.innerHTML = '';
+    if (!rules.length) {
+      const empty = document.createElement('span');
+      empty.className = 'eq-presets-empty';
+      empty.textContent = 'Nenhuma regra';
+      rulesEl.appendChild(empty);
+      return;
+    }
+    rules.forEach((rule) => rulesEl.appendChild(buildRuleChip(rule)));
+  };
+
+  const loadRules = async () => {
+    try {
+      rules = await api('/audio/eq/rules');
+    } catch (e) {
+      rules = [];
+      renderRules();
+      showToast(`Erro lendo regras: ${e.message}`, false);
+      return;
+    }
+    renderRules();
+  };
+
+  const addRule = async () => {
+    const processName = processInput.value.trim();
+    if (!processName) {
+      showToast('Digita o nome do processo.', false);
+      return;
+    }
+    const preset = [...RECOMMENDED_EQ, ...presets].find((p) => p.name === presetSelect.value);
+    try {
+      await api('/audio/eq/rules', {
+        method: 'POST',
+        body: JSON.stringify({ process: processName, presetName: preset.name, bands: preset.bands }),
+      });
+    } catch (e) {
+      showToast(`Erro salvando regra: ${e.message}`, false);
+      return;
+    }
+    processInput.value = '';
+    loadRules();
+    showToast(`Regra "${processName}" salva.`);
+  };
+  ruleAddBtn.onclick = addRule;
+  processInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') addRule();
+  });
+
+  panel.append(presetsEl, bandsEl, resetBtn, saveRow, autoEl);
   renderPresets();
   loadPresets();
+  loadRules();
   return panel;
 }
 
