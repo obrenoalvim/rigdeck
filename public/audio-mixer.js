@@ -835,6 +835,36 @@ function closeAudioMixer() {
   stopMeterStream();
 }
 
+const mixerTabs = [...document.querySelectorAll('.mixer-tab')];
+const MIXER_TABS = ['canais', 'eq', 'voz', 'efeitos'];
+
+function showMixerTab(name) {
+  mixerTabs.forEach((tab) => {
+    const active = tab.dataset.tab === name;
+    tab.setAttribute('aria-selected', String(active));
+    tab.classList.toggle('active', active);
+    tab.tabIndex = active ? 0 : -1;
+  });
+  document.querySelectorAll('.mixer-panel').forEach((panel) => {
+    panel.hidden = panel.id !== `mixer-panel-${name}`;
+  });
+  localStorage.setItem('rigdeck.mixerTab', name);
+}
+
+mixerTabs.forEach((tab, i) => {
+  tab.addEventListener('click', () => showMixerTab(tab.dataset.tab));
+  tab.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const step = e.key === 'ArrowRight' ? 1 : mixerTabs.length - 1;
+    const next = mixerTabs[(i + step) % mixerTabs.length];
+    showMixerTab(next.dataset.tab);
+    next.focus();
+  });
+});
+
+const savedTab = localStorage.getItem('rigdeck.mixerTab');
+showMixerTab(MIXER_TABS.includes(savedTab) ? savedTab : 'canais');
+
 document.getElementById('audio-mixer-close').onclick = closeAudioMixer;
 modal.addEventListener('click', (e) => {
   if (e.target === modal) closeAudioMixer();

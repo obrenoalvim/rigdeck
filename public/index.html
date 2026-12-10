@@ -123,27 +123,33 @@
 
   <section id="audio-mixer">
     <div class="editor-inner">
-      <h2><span class="tag">AUDIO</span> Mixer de Som</h2>
-
-      <div id="audio-channels" class="mixer-channels"></div>
-
-      <h3>Equalizador</h3>
-      <div id="audio-eq"></div>
-
-      <h3>Voz</h3>
-      <div id="audio-voice"></div>
-
-      <h3>Efeitos</h3>
-      <div id="audio-sounds" class="audio-sounds-grid"></div>
-      <div class="audio-add-sound">
-        <input id="audio-sound-name" placeholder="Nome (ex: Buzina)" />
-        <input id="audio-sound-path" placeholder="Caminho do arquivo (opcional se usar atalho)" />
-        <input id="audio-sound-keybind" placeholder="Atalho do Discord (opcional, ex: ctrl+1)" />
-        <button class="btn-ghost small" id="audio-sound-add">+ SOM</button>
-      </div>
-
-      <div class="editor-actions">
+      <div class="mixer-head">
+        <h2><span class="tag">AUDIO</span> Mixer de Som</h2>
         <button class="btn-ghost" id="audio-mixer-close">FECHAR</button>
+      </div>
+      <div class="mixer-tabs" role="tablist" aria-label="Seções do mixer">
+        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-canais" aria-controls="mixer-panel-canais" data-tab="canais">🎚️ Canais</button>
+        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-eq" aria-controls="mixer-panel-eq" data-tab="eq">📊 Equalizador</button>
+        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-voz" aria-controls="mixer-panel-voz" data-tab="voz">🎙 Voz</button>
+        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-efeitos" aria-controls="mixer-panel-efeitos" data-tab="efeitos">🔊 Efeitos</button>
+      </div>
+      <div class="mixer-panel" role="tabpanel" id="mixer-panel-canais" aria-labelledby="mixer-tab-canais">
+        <div id="audio-channels" class="mixer-channels"></div>
+      </div>
+      <div class="mixer-panel" role="tabpanel" id="mixer-panel-eq" aria-labelledby="mixer-tab-eq">
+        <div id="audio-eq"></div>
+      </div>
+      <div class="mixer-panel" role="tabpanel" id="mixer-panel-voz" aria-labelledby="mixer-tab-voz">
+        <div id="audio-voice"></div>
+      </div>
+      <div class="mixer-panel" role="tabpanel" id="mixer-panel-efeitos" aria-labelledby="mixer-tab-efeitos">
+        <div id="audio-sounds" class="audio-sounds-grid"></div>
+        <div class="audio-add-sound">
+          <input id="audio-sound-name" placeholder="Nome (ex: Buzina)" />
+          <input id="audio-sound-path" placeholder="Caminho do arquivo (opcional se usar atalho)" />
+          <input id="audio-sound-keybind" placeholder="Atalho do Discord (opcional, ex: ctrl+1)" />
+          <button class="btn-ghost small" id="audio-sound-add">+ SOM</button>
+        </div>
       </div>
     </div>
   </section>
