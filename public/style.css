@@ -1789,5 +1789,6 @@ body {
 .eq-presets { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .eq-preset.active { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 10px rgba(255, 138, 30, 0.35); }
 .eq-presets-empty { font-size: 12px; color: var(--text-dim); }
+.eq-preset.builtin { border-style: dashed; }
 .eq-save { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .eq-save input { width: 200px; }

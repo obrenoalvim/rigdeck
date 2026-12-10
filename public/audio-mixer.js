@@ -268,6 +268,13 @@ function buildEqRow(label, value, onChange, min = -12, max = 12) {
 
 const EQ_BANDS = [100, 200, 400, 800, 1600, 3200, 6400, 12800];
 const EQ_LABELS = ['100', '200', '400', '800', '1,6k', '3,2k', '6,4k', '12,8k'];
+const RECOMMENDED_EQ = [
+  { name: 'Plano', bands: [0, 0, 0, 0, 0, 0, 0, 0] },
+  { name: 'Passos (FPS)', bands: [-2, -3, -1, 0, 2, 4, 3, 1] },
+  { name: 'Graves', bands: [6, 4, 1, 0, 0, 0, 0, 0] },
+  { name: 'Voz / Podcast', bands: [-4, -2, -2, 0, 2, 3, 1, 0] },
+  { name: 'Música (V)', bands: [5, 3, 0, -2, -1, 1, 3, 4] },
+];
 
 function buildGraphicEq(gains) {
   const panel = document.createElement('div');
@@ -283,13 +290,11 @@ function buildGraphicEq(gains) {
   const presetsEl = document.createElement('div');
   presetsEl.className = 'eq-presets';
   let presets = [];
+  let chipPresets = [];
 
   const markActive = () => {
     const cur = currentBands();
-    presetsEl.querySelectorAll('.eq-preset').forEach((chip) => {
-      const p = presets.find((x) => x.id === chip.dataset.id);
-      chip.classList.toggle('active', !!p && p.bands.every((v, i) => v === cur[i]));
-    });
+    chipPresets.forEach(({ preset, chip }) => chip.classList.toggle('active', preset.bands.every((v, i) => v === cur[i])));
   };
 
   const applyPreset = (preset) => {
@@ -301,11 +306,10 @@ function buildGraphicEq(gains) {
     send().catch((e) => showToast(`Erro no EQ: ${e.message}`, false));
   };
 
-  const buildPresetChip = (preset) => {
+  const buildPresetChip = (preset, builtin) => {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'sound-chip eq-preset';
-    chip.dataset.id = preset.id;
 
     const label = document.createElement('span');
     label.textContent = preset.name;
@@ -337,20 +341,24 @@ function buildGraphicEq(gains) {
       removePreset();
     };
 
-    chip.append(label, del);
+    chip.append(label);
+    if (builtin) {
+      chip.classList.add('builtin');
+      chip.title = 'Recomendado';
+    } else {
+      chip.append(del);
+    }
     chip.onclick = () => applyPreset(preset);
     return chip;
   };
 
   const renderPresets = () => {
     presetsEl.innerHTML = '';
-    if (!presets.length) {
-      const empty = document.createElement('span');
-      empty.className = 'eq-presets-empty';
-      empty.textContent = 'Nenhum preset salvo';
-      presetsEl.appendChild(empty);
-    }
-    presets.forEach((p) => presetsEl.appendChild(buildPresetChip(p)));
+    chipPresets = [
+      ...RECOMMENDED_EQ.map((preset) => ({ preset, chip: buildPresetChip(preset, true) })),
+      ...presets.map((preset) => ({ preset, chip: buildPresetChip(preset, false) })),
+    ];
+    chipPresets.forEach(({ chip }) => presetsEl.appendChild(chip));
     markActive();
   };
 
@@ -359,7 +367,7 @@ function buildGraphicEq(gains) {
       presets = await api('/audio/eq/presets');
     } catch (e) {
       presets = [];
-      presetsEl.innerHTML = '';
+      renderPresets();
       showToast(`Erro lendo presets: ${e.message}`, false);
       return;
     }
@@ -447,6 +455,7 @@ function buildGraphicEq(gains) {
   saveRow.append(nameInput, saveBtn);
 
   panel.append(presetsEl, bandsEl, resetBtn, saveRow);
+  renderPresets();
   loadPresets();
   return panel;
 }
