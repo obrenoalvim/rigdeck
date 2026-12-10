@@ -572,7 +572,8 @@ function buildGraphicEq(gains) {
     if (e.key === 'Enter') addRule();
   });
 
-  panel.append(presetsEl, bandsEl, resetBtn, saveRow, autoEl);
+  panel.append(presetsEl, bandsEl, resetBtn, saveRow);
+  document.getElementById('audio-eq-auto').replaceChildren(autoEl);
   renderPresets();
   loadPresets();
   loadRules();
@@ -585,6 +586,7 @@ async function refreshEq() {
     eq = await api('/audio/eq');
   } catch (e) {
     eqEl.innerHTML = '';
+    document.getElementById('audio-eq-auto').replaceChildren();
     const hint = document.createElement('div');
     hint.className = 'audio-empty-hint';
     hint.textContent = `Erro lendo EQ: ${e.message}`;
@@ -595,6 +597,7 @@ async function refreshEq() {
   eqEl.innerHTML = '';
 
   if (!eq.installed) {
+    document.getElementById('audio-eq-auto').replaceChildren();
     const hint = document.createElement('div');
     hint.className = 'audio-eq-hint';
     hint.textContent =
@@ -836,7 +839,7 @@ function closeAudioMixer() {
 }
 
 const mixerTabs = [...document.querySelectorAll('.mixer-tab')];
-const MIXER_TABS = ['canais', 'eq', 'voz', 'efeitos'];
+const MIXER_TABS = ['canais', 'eq', 'auto', 'voz', 'efeitos'];
 
 function showMixerTab(name) {
   mixerTabs.forEach((tab) => {

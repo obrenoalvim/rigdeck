@@ -1811,3 +1811,30 @@ body {
 .mixer-panel[hidden] { display: none; }
 
 #audio-mixer .mixer-channels { border-bottom: none; margin-bottom: 0; }
+
+@media (max-height: 760px) {
+  .mixer-tabs { margin: 8px 0 10px; }
+  .mixer-tab { padding: 7px 10px; font-size: 12px; }
+  .eq-panel { gap: 8px; }
+  .eq-fader { height: 110px; }
+  .eq-fader .audio-slider.vertical { width: 110px; }
+}
+
+@media (max-height: 430px) {
+  #audio-mixer .mixer-head h2 { display: none; }
+  #audio-mixer .mixer-head { justify-content: flex-end; }
+  #audio-mixer .editor-inner { padding-top: 8px; padding-bottom: 8px; }
+  .mixer-tabs { margin: 4px 0 8px; }
+  .channel-strip { padding: 6px 6px 8px; gap: 6px; --fader-h: 104px; }
+  .channel-strip .audio-row-icon { display: none; }
+  .channel-strip .fader-row, .channel-strip .fader-wrap, .channel-strip .audio-meter { height: 104px; }
+  .channel-strip .audio-slider.vertical { width: 104px; }
+  .eq-fader { height: 90px; }
+  .eq-fader .audio-slider.vertical { width: 90px; }
+  .eq-band { gap: 2px; }
+  .eq-bands { padding: 8px; }
+}
+
+@media (max-width: 480px) {
+  .mixer-tab { padding: 7px 8px; font-size: 11px; letter-spacing: 0.03em; }
+}

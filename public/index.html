@@ -130,6 +130,7 @@
       <div class="mixer-tabs" role="tablist" aria-label="Seções do mixer">
         <button type="button" role="tab" class="mixer-tab" id="mixer-tab-canais" aria-controls="mixer-panel-canais" data-tab="canais">🎚️ Canais</button>
         <button type="button" role="tab" class="mixer-tab" id="mixer-tab-eq" aria-controls="mixer-panel-eq" data-tab="eq">📊 Equalizador</button>
+        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-auto" aria-controls="mixer-panel-auto" data-tab="auto">🎮 Automático</button>
         <button type="button" role="tab" class="mixer-tab" id="mixer-tab-voz" aria-controls="mixer-panel-voz" data-tab="voz">🎙 Voz</button>
         <button type="button" role="tab" class="mixer-tab" id="mixer-tab-efeitos" aria-controls="mixer-panel-efeitos" data-tab="efeitos">🔊 Efeitos</button>
       </div>
@@ -138,6 +139,9 @@
       </div>
       <div class="mixer-panel" role="tabpanel" id="mixer-panel-eq" aria-labelledby="mixer-tab-eq">
         <div id="audio-eq"></div>
+      </div>
+      <div class="mixer-panel" role="tabpanel" id="mixer-panel-auto" aria-labelledby="mixer-tab-auto">
+        <div id="audio-eq-auto"></div>
       </div>
       <div class="mixer-panel" role="tabpanel" id="mixer-panel-voz" aria-labelledby="mixer-tab-voz">
         <div id="audio-voice"></div>
