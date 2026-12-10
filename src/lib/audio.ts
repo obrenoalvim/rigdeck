@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { callPsWorker } from './ps-worker.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS_DIR = path.join(__dirname, '..', '..', 'scripts');
@@ -11,8 +12,6 @@ const EQ_CONFIG_PATH = 'C:\\Program Files\\EqualizerAPO\\config\\config.txt';
 const EQ_BASS_FC = 150;
 const EQ_TREBLE_FC = 8000;
 
-const GET_AUDIO_STATE_SCRIPT = path.join(SCRIPTS_DIR, 'get-audio-state.ps1');
-const SET_AUDIO_VOLUME_SCRIPT = path.join(SCRIPTS_DIR, 'set-audio-volume.ps1');
 const METERS_STREAM_SCRIPT = path.join(SCRIPTS_DIR, 'audio-meters-stream.ps1');
 const VOICE_EFFECT_SCRIPT = path.join(SCRIPTS_DIR, 'send-voice-effect.ps1');
 
@@ -65,22 +64,8 @@ export function parseAudioStateOutput(json: string): AudioState {
   };
 }
 
-export function getAudioState(): Promise<AudioState> {
-  return new Promise((resolve, reject) => {
-    execFile(
-      'powershell.exe',
-      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', GET_AUDIO_STATE_SCRIPT],
-      { timeout: 10000, maxBuffer: 1024 * 1024 * 5 },
-      (err, stdout) => {
-        if (err) return reject(err);
-        try {
-          resolve(parseAudioStateOutput(stdout));
-        } catch (e) {
-          reject(e);
-        }
-      }
-    );
-  });
+export async function getAudioState(): Promise<AudioState> {
+  return parseAudioStateOutput(await callPsWorker('fast', { op: 'state' }));
 }
 
 export interface SetVolumeParams {
@@ -90,25 +75,11 @@ export interface SetVolumeParams {
   muted?: boolean | null;
 }
 
-export function setAudioVolume({ target, pid, volume, muted }: SetVolumeParams): Promise<Record<string, unknown>> {
-  return new Promise((resolve, reject) => {
-    const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', SET_AUDIO_VOLUME_SCRIPT, '-Target', target];
-    if (pid != null) args.push('-ProcessId', String(pid));
-    if (volume != null) args.push('-Volume', String(volume));
-    if (muted != null) args.push('-Muted', String(!!muted));
-    execFile('powershell.exe', args, { timeout: 10000 }, (err, stdout) => {
-      if (err) return reject(err);
-      let result: any;
-      try {
-        result = JSON.parse(String(stdout).trim());
-      } catch {
-        return reject(new Error(`bad script output: ${String(stdout).slice(0, 200)}`));
-      }
-      if (!result.ok) return reject(new Error(result.error || 'falha desconhecida'));
-      broadcastAudioStateChanged();
-      resolve(result);
-    });
-  });
+export async function setAudioVolume({ target, pid, volume, muted }: SetVolumeParams): Promise<Record<string, unknown>> {
+  const result = JSON.parse(await callPsWorker('fast', { op: 'set', target, pid: pid ?? 0, volume: volume ?? null, muted: muted ?? null }));
+  if (!result.ok) throw new Error(result.error || 'falha desconhecida');
+  broadcastAudioStateChanged();
+  return result;
 }
 
 type MeterCallback = (data: Record<string, unknown>) => void;

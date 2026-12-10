@@ -201,6 +201,7 @@ async function fetchClaudeUsageViaOAuth(claudeDir: string) {
     claudePercent: Math.round(pct),
     claudeStale: false,
     claudeWeeklyPercent: typeof weeklyPct === 'number' ? Math.round(weeklyPct) : null,
+    claudeResetsAt: typeof usage?.five_hour?.resets_at === 'string' ? usage.five_hour.resets_at : null,
   };
 }
 
@@ -227,6 +228,7 @@ async function getClaudeSessionStatsFromSnapshot(claudeDir: string) {
       claudePercent: Math.round(pct),
       claudeStale: isSnapshotStale(new Date(snapshot.updated_at).getTime(), Date.now()),
       claudeWeeklyPercent: typeof weeklyPct === 'number' ? Math.round(weeklyPct) : null,
+      claudeResetsAt: typeof snapshot?.five_hour?.resets_at === 'string' ? snapshot.five_hour.resets_at : null,
     };
   } catch {
     return null;

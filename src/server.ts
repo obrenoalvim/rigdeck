@@ -9,10 +9,12 @@ import { createStore } from './lib/presets-store.js';
 import { parseMonitorsOutput } from './lib/monitors.js';
 import { parseProgramsOutput } from './lib/programs.js';
 import { runPreset, killPreset, killByPath, playSound, sendKey } from './lib/executor.js';
+import { runPsScript } from './lib/ps-worker.js';
 import { launch } from './lib/launch.js';
 import { extractIcon } from './lib/icons.js';
 import { lookupIcon } from './lib/icon-fetch.js';
 import { getStats } from './lib/stats.js';
+import { captureScreen, MonitorNotFoundError } from './lib/screens.js';
 import { scanDir, listRoots } from './lib/fs-scan.js';
 import { log, logError } from './lib/log.js';
 import { translateKeybind } from './lib/keybind.js';
@@ -37,10 +39,7 @@ const SERVER_VERSION = String(Date.now());
 const PROJECT_ROOT = path.join(__dirname, '..');
 const store = createStore<Preset>(process.env.PRESETS_FILE ?? path.join(PROJECT_ROOT, 'presets.json'));
 const soundsStore = createStore<Sound>(process.env.SOUNDS_FILE ?? path.join(PROJECT_ROOT, 'sounds.json'));
-const GET_MONITORS_SCRIPT = path.join(PROJECT_ROOT, 'scripts', 'get-monitors.ps1');
 const GET_PROGRAMS_SCRIPT = path.join(PROJECT_ROOT, 'scripts', 'get-programs.ps1');
-const GET_FOREGROUND_SCRIPT = path.join(PROJECT_ROOT, 'scripts', 'get-foreground-process.ps1');
-const GET_NOW_PLAYING_SCRIPT = path.join(PROJECT_ROOT, 'scripts', 'get-now-playing.ps1');
 
 function runPowershell<T>(scriptPath: string, parse: (stdout: string) => T): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -56,8 +55,8 @@ function runPowershell<T>(scriptPath: string, parse: (stdout: string) => T): Pro
   });
 }
 
-function getMonitors(): Promise<Monitor[]> {
-  return runPowershell(GET_MONITORS_SCRIPT, parseMonitorsOutput);
+async function getMonitors(): Promise<Monitor[]> {
+  return parseMonitorsOutput(await runPsScript('fast', 'get-monitors.ps1'));
 }
 
 let programsCache: Promise<Program[]> | null = null;
@@ -188,22 +187,9 @@ app.post('/api/programs/refresh', async (_request, reply) => {
   }
 });
 
-function runPowershellArgs<T>(args: string[], timeoutMs: number): Promise<T> {
-  return new Promise((resolve, reject) => {
-    execFile('powershell.exe', args, { timeout: timeoutMs }, (err, stdout) => {
-      if (err) return reject(err);
-      try {
-        resolve(JSON.parse(String(stdout).trim()));
-      } catch {
-        reject(new Error('bad script output'));
-      }
-    });
-  });
-}
-
 app.get('/api/active-window', async (_request, reply) => {
   try {
-    return await runPowershellArgs(['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', GET_FOREGROUND_SCRIPT], 5000);
+    return JSON.parse(await runPsScript('fast', 'get-foreground-process.ps1', {}, 5000));
   } catch (e) {
     return reply.code(500).send({ ok: false, error: (e as Error).message });
   }
@@ -211,10 +197,7 @@ app.get('/api/active-window', async (_request, reply) => {
 
 app.get('/api/media/now-playing', async (_request, reply) => {
   try {
-    return await runPowershellArgs(
-      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', GET_NOW_PLAYING_SCRIPT],
-      8000
-    );
+    return JSON.parse(await runPsScript('fast', 'get-now-playing.ps1', {}, 8000));
   } catch (e) {
     return reply.code(500).send({ ok: false, error: (e as Error).message });
   }
@@ -232,6 +215,21 @@ app.post<{ Body: Preset[] }>('/api/import', async (request, reply) => {
   store.replaceAll(data);
   log(`import: substituiu store por ${data.length} itens`);
   return { ok: true, count: data.length };
+});
+
+app.get<{ Params: { index: string } }>('/api/screens/:index', async (request, reply) => {
+  const index = Number(request.params.index);
+  if (!Number.isInteger(index) || index < 0) return reply.code(400).send({ error: 'indice invalido' });
+  try {
+    const image = await captureScreen(index);
+    reply.header('Content-Type', 'image/jpeg');
+    reply.header('Cache-Control', 'no-store');
+    return reply.send(image);
+  } catch (e) {
+    if (e instanceof MonitorNotFoundError) return reply.code(404).send({ error: e.message });
+    logError(`GET /api/screens/${index} failed:`, (e as Error).message);
+    return reply.code(500).send({ error: (e as Error).message });
+  }
 });
 
 app.get('/api/stats', async (_request, reply) => {

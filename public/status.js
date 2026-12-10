@@ -9,7 +9,7 @@ let lastStats = null;
 
 export async function pingStatus() {
   try {
-    await api('/monitors');
+    await api('/version');
     statusEl.className = 'status online';
     statusText.textContent = 'online';
   } catch {
@@ -49,6 +49,15 @@ function statMini(label, pct, valueText, extraClass = '', stale = false) {
   return el;
 }
 
+// Sessao de 5h so tem "proxima sessao" pra mostrar se a atual ja comecou
+// (claudePercent > 0) -- em 0% o resets_at e so sobra da janela anterior.
+function claude5hLabel(claude) {
+  const { claudePercent: pct, claudeResetsAt: resetsAt } = claude;
+  if (!pct || !resetsAt) return 'CLAUDE 5H';
+  const time = new Date(resetsAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return `CLAUDE 5H (${time})`;
+}
+
 function buildStatTiles(s) {
   const stale = !!s.claude?.claudeStale;
   return {
@@ -56,7 +65,7 @@ function buildStatTiles(s) {
     ram: statMini('RAM', s.ramPercent, `${s.ramUsedGB}/${s.ramTotalGB}GB`),
     disk: statMini('DISCO', s.diskPercent, `${s.diskFreeGB}GB livre`, 'disk'),
     claude5h: s.claude
-      ? statMini('CLAUDE 5H', s.claude.claudePercent, `${s.claude.claudePercent}%`, 'claude', stale)
+      ? statMini(claude5hLabel(s.claude), s.claude.claudePercent, `${s.claude.claudePercent}%`, 'claude', stale)
       : null,
     claudeWeek:
       s.claude && s.claude.claudeWeeklyPercent !== null

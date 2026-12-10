@@ -66,7 +66,7 @@ $hwnd = [IntPtr]::Zero
 while ((Get-Date) -lt $deadline) {
     $newWindow = Get-BrowserWindows | Where-Object { -not $before.Contains($_) } | Select-Object -First 1
     if ($newWindow) { $hwnd = $newWindow; break }
-    Start-Sleep -Milliseconds 300
+    Start-Sleep -Milliseconds 150
 }
 
 if ($hwnd -eq [IntPtr]::Zero) {

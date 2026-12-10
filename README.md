@@ -266,6 +266,7 @@ No. It starts on login through a shortcut in the Windows Startup folder, with no
 
 ## More Windows tools by the same author
 
+- [**WinDock**](https://github.com/obrenoalvim/windock): a glass dock for Windows. RigDeck also runs inside it as a widget, so you get your shortcuts and PC controls on the dock with no server.
 - [**claude-usage-tray**](https://github.com/obrenoalvim/claude-usage-tray): a tray icon with your Claude Code 5-hour usage.
 - [**win-mute**](https://github.com/obrenoalvim/win-mute): a PowerShell toolkit that turns off Windows AI, telemetry and bloatware.
 - [**claude-terminal-hub**](https://github.com/obrenoalvim/claude-terminal-hub): resume Claude Code sessions in up to four terminal panes.

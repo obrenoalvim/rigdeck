@@ -57,6 +57,7 @@
     <button class="media-btn" data-action="MUTE" title="Mudo" aria-label="Mudo">🔇</button>
     <span class="media-sep"></span>
     <button class="media-btn" id="open-audio-mixer" title="Mixer de som" aria-label="Mixer de som">🎚️</button>
+    <button class="media-btn" id="open-screens" title="Ver telas do PC" aria-label="Ver telas do PC">🖥️</button>
   </footer>
 
   <datalist id="programs-list"></datalist>
@@ -143,6 +144,17 @@
 
       <div class="editor-actions">
         <button class="btn-ghost" id="audio-mixer-close">FECHAR</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="screens">
+    <div class="editor-inner">
+      <h2><span class="tag">TELAS</span> Prévia dos monitores</h2>
+      <div id="screens-list" class="screens-list"></div>
+      <div class="editor-actions">
+        <button class="btn-solid" id="screens-refresh">🔄 ATUALIZAR</button>
+        <button class="btn-ghost" id="screens-close">FECHAR</button>
       </div>
     </div>
   </section>

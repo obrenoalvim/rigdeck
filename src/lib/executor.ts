@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { runPsScript, type Lane } from './ps-worker.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,10 +10,10 @@ import type { Monitor, Preset, PresetStep, StepResult } from '../types.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS_DIR = path.join(__dirname, '..', '..', 'scripts');
-const PLACE_SCRIPT = path.join(SCRIPTS_DIR, 'place-window.ps1');
-const OPEN_APP_SCRIPT = path.join(SCRIPTS_DIR, 'open-app-window.ps1');
-const CLOSE_WINDOW_SCRIPT = path.join(SCRIPTS_DIR, 'close-window.ps1');
-const SEND_KEY_SCRIPT = path.join(SCRIPTS_DIR, 'send-key.ps1');
+const PLACE_SCRIPT = 'place-window.ps1';
+const OPEN_APP_SCRIPT = 'open-app-window.ps1';
+const CLOSE_WINDOW_SCRIPT = 'close-window.ps1';
+const SEND_KEY_SCRIPT = 'send-key.ps1';
 const PLAY_SOUND_SCRIPT = path.join(SCRIPTS_DIR, 'play-sound.ps1');
 
 const APP_BROWSER_CANDIDATES = [
@@ -45,21 +46,27 @@ export function processNameFor(step: PresetStep): string | null {
   return path.basename(step.target!).replace(/\.[^.]+$/, '');
 }
 
-function runPs(args: string[], timeoutMs: number, label: string): Promise<StepResult> {
-  return new Promise((resolve) => {
-    execFile('powershell.exe', args, { timeout: timeoutMs }, (err, stdout, stderr) => {
-      if (err) {
-        logError(`${label} exec failed:`, err.message, stderr ? `stderr: ${stderr}` : '');
-        return resolve({ ok: false, error: err.message });
-      }
-      try {
-        resolve(JSON.parse(String(stdout).trim()));
-      } catch {
-        logError(`${label} gave unparseable output:`, `stdout: ${JSON.stringify(stdout)}`, stderr ? `stderr: ${stderr}` : '');
-        resolve({ ok: false, error: `bad script output: ${String(stdout).slice(0, 200)}` });
-      }
-    });
-  });
+async function runPs(
+  lane: Lane,
+  script: string,
+  args: Record<string, string | number | boolean>,
+  timeoutMs: number,
+  label: string
+): Promise<StepResult> {
+  let stdout: string;
+  try {
+    stdout = await runPsScript(lane, script, args, timeoutMs);
+  } catch (e) {
+    const err = e as Error;
+    logError(`${label} exec failed:`, err.message);
+    return { ok: false, error: err.message };
+  }
+  try {
+    return JSON.parse(stdout.trim());
+  } catch {
+    logError(`${label} gave unparseable output:`, `stdout: ${JSON.stringify(stdout)}`);
+    return { ok: false, error: `bad script output: ${stdout.slice(0, 200)}` };
+  }
 }
 
 function placeWindow(step: PresetStep, monitor: Monitor): Promise<StepResult> {
@@ -70,14 +77,12 @@ function placeWindow(step: PresetStep, monitor: Monitor): Promise<StepResult> {
       note: 'launched, window placement skipped (no .exe target and no processo set — preencha "processo" pra posicionar essa janela)',
     });
   }
-  const args = [
-    '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', PLACE_SCRIPT,
-    '-ProcessName', processName,
-    '-X', String(monitor.x), '-Y', String(monitor.y),
-    '-Width', String(monitor.width), '-Height', String(monitor.height),
-  ];
-  if (step.fullscreen) args.push('-Fullscreen');
-  return runPs(args, 65000, `place-window.ps1 ("${step.target}", process "${processName}")`);
+  const args: Record<string, string | number | boolean> = {
+    ProcessName: processName,
+    X: monitor.x, Y: monitor.y, Width: monitor.width, Height: monitor.height,
+  };
+  if (step.fullscreen) args.Fullscreen = true;
+  return runPs('launch', PLACE_SCRIPT, args, 65000, `place-window.ps1 ("${step.target}", process "${processName}")`);
 }
 
 function openAppWindow(step: PresetStep, monitor: Monitor): Promise<StepResult> {
@@ -88,23 +93,17 @@ function openAppWindow(step: PresetStep, monitor: Monitor): Promise<StepResult> 
       error: 'nenhum navegador Chromium encontrado pra abrir em modo app (Brave/Chrome/Edge)',
     });
   }
-  const args = [
-    '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', OPEN_APP_SCRIPT,
-    '-BrowserExe', browser,
-    '-Url', step.target!,
-    '-X', String(monitor.x), '-Y', String(monitor.y),
-    '-Width', String(monitor.width), '-Height', String(monitor.height),
-  ];
-  if (step.fullscreen) args.push('-Fullscreen');
-  return runPs(args, 35000, `open-app-window.ps1 ("${step.target}")`);
+  const args: Record<string, string | number | boolean> = {
+    BrowserExe: browser,
+    Url: step.target!,
+    X: monitor.x, Y: monitor.y, Width: monitor.width, Height: monitor.height,
+  };
+  if (step.fullscreen) args.Fullscreen = true;
+  return runPs('launch', OPEN_APP_SCRIPT, args, 35000, `open-app-window.ps1 ("${step.target}")`);
 }
 
 function closeByHwnd(hwnd: number): Promise<StepResult> {
-  return runPs(
-    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', CLOSE_WINDOW_SCRIPT, '-Hwnd', String(hwnd)],
-    15000,
-    'close-window.ps1'
-  );
+  return runPs('fast', CLOSE_WINDOW_SCRIPT, { Hwnd: hwnd }, 15000, 'close-window.ps1');
 }
 
 function runCommand(command?: string): Promise<StepResult> {
@@ -123,9 +122,9 @@ function runCommand(command?: string): Promise<StepResult> {
 }
 
 export function sendKey(key?: string, processName?: string): Promise<StepResult> {
-  const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', SEND_KEY_SCRIPT, '-Key', key ?? ''];
-  if (processName) args.push('-ProcessName', processName);
-  return runPs(args, 20000, `send-key.ps1 (key "${key}")`);
+  const args: Record<string, string> = { Key: key ?? '' };
+  if (processName) args.ProcessName = processName;
+  return runPs('fast', SEND_KEY_SCRIPT, args, 20000, `send-key.ps1 (key "${key}")`);
 }
 
 export function playSound(filePath: string): Promise<StepResult> {

@@ -45,7 +45,7 @@ while ((Get-Date) -lt $deadline) {
             exit 0
         }
     }
-    Start-Sleep -Milliseconds 500
+    Start-Sleep -Milliseconds 150
 }
 
 if (-not $proc) {

@@ -44,6 +44,18 @@ function wireMuteBtn(btn, initialMuted, onToggle, label) {
   };
 }
 
+function adjustOnWheel(el, slider, step) {
+  el.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const min = Number(slider.min);
+    const max = Number(slider.max);
+    const next = Math.min(max, Math.max(min, Number(slider.value) + (e.deltaY < 0 ? step : -step)));
+    if (next === Number(slider.value)) return;
+    slider.value = next;
+    slider.dispatchEvent(new Event('input'));
+  }, { passive: false });
+}
+
 function fallbackIcon(icon = '🔊') {
   const span = document.createElement('span');
   span.className = 'audio-row-icon fallback';
@@ -51,9 +63,12 @@ function fallbackIcon(icon = '🔊') {
   return span;
 }
 
-function buildChannelStrip({ key, label, icon, iconPath, volume, muted, onVolume, onMute }) {
+const CHANNEL_COLORS = ['#ff8a1e', '#a855f7', '#22c55e', '#06b6d4', '#ec4899', '#eab308'];
+
+function buildChannelStrip({ key, label, icon, iconPath, volume, muted, onVolume, onMute, color }) {
   const strip = document.createElement('div');
   strip.className = 'channel-strip';
+  strip.style.setProperty('--ch', color);
 
   if (iconPath) {
     const img = document.createElement('img');
@@ -100,6 +115,7 @@ function buildChannelStrip({ key, label, icon, iconPath, volume, muted, onVolume
     volumeSender.set(key, Number(slider.value));
   });
   faderWrap.appendChild(slider);
+  adjustOnWheel(strip, slider, 2);
 
   const meterBar = document.createElement('div');
   meterBar.className = 'audio-meter vertical';
@@ -137,6 +153,7 @@ async function refreshAudioState() {
     buildChannelStrip({
       key: 'master',
       label: 'MASTER',
+      color: CHANNEL_COLORS[0],
       icon: '🔊',
       volume: state.master.volume,
       muted: state.master.muted,
@@ -150,6 +167,7 @@ async function refreshAudioState() {
       buildChannelStrip({
         key: 'mic',
         label: 'MIC',
+        color: CHANNEL_COLORS[1],
         icon: '🎤',
         volume: state.mic.volume,
         muted: state.mic.muted,
@@ -165,9 +183,10 @@ async function refreshAudioState() {
     hint.textContent = 'Nenhum app com sessão de áudio no momento.';
     channelsEl.appendChild(hint);
   } else {
-    state.sessions.forEach((session) =>
+    state.sessions.forEach((session, i) =>
       channelsEl.appendChild(
         buildChannelStrip({
+          color: CHANNEL_COLORS[(i + 2) % CHANNEL_COLORS.length],
           key: session.pid,
           label: session.processName,
           icon: '🔊',
@@ -185,34 +204,66 @@ async function refreshAudioState() {
 
 
 function buildEqRow(label, value, onChange, min = -12, max = 12) {
-  const row = document.createElement('div');
-  row.className = 'audio-row';
+  const cell = document.createElement('div');
+  cell.className = 'knob-cell';
 
-  const labelEl = document.createElement('span');
-  labelEl.className = 'audio-row-label';
-  labelEl.textContent = label;
+  const knob = document.createElement('div');
+  knob.className = 'knob';
+  const cap = document.createElement('span');
+  cap.className = 'knob-cap';
 
   const slider = document.createElement('input');
   slider.type = 'range';
-  slider.className = 'audio-slider';
+  slider.className = 'knob-input';
   slider.min = min;
   slider.max = max;
   slider.step = 1;
   slider.value = value;
   slider.setAttribute('aria-label', label);
 
+  const labelEl = document.createElement('span');
+  labelEl.className = 'knob-label';
+  labelEl.textContent = label;
+
   const val = document.createElement('span');
-  val.className = 'audio-row-val';
+  val.className = 'knob-val';
   const fmt = (v) => `${v > 0 ? '+' : ''}${v}dB`;
-  val.textContent = fmt(value);
+
+  const paint = () => {
+    const v = Number(slider.value);
+    knob.style.setProperty('--v', (v - min) / (max - min));
+    val.textContent = fmt(v);
+  };
+  paint();
 
   slider.addEventListener('input', () => {
-    val.textContent = fmt(Number(slider.value));
+    paint();
     debounce(`eq-${label}`, () => onChange(Number(slider.value)).catch((e) => showToast(`Erro no EQ: ${e.message}`, false)));
   });
 
-  row.append(labelEl, slider, val);
-  return row;
+  let startY = 0;
+  let startValue = 0;
+  knob.addEventListener('pointerdown', (e) => {
+    knob.setPointerCapture(e.pointerId);
+    startY = e.clientY;
+    startValue = Number(slider.value);
+  });
+  knob.addEventListener('pointermove', (e) => {
+    if (!knob.hasPointerCapture(e.pointerId)) return;
+    const next = Math.round(Math.min(max, Math.max(min, startValue + ((startY - e.clientY) / 120) * (max - min))));
+    if (next === Number(slider.value)) return;
+    slider.value = next;
+    slider.dispatchEvent(new Event('input'));
+  });
+  knob.addEventListener('dblclick', () => {
+    slider.value = Math.min(max, Math.max(min, 0));
+    slider.dispatchEvent(new Event('input'));
+  });
+
+  adjustOnWheel(cell, slider, 1);
+  knob.append(cap, slider);
+  cell.append(knob, labelEl, val);
+  return cell;
 }
 
 async function refreshEq() {

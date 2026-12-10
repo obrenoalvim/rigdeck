@@ -264,6 +264,7 @@ Não. Ele sobe no login por um atalho na pasta Inicializar do Windows, sem privi
 
 ## Mais ferramentas Windows do mesmo autor
 
+- [**WinDock**](https://github.com/obrenoalvim/windock): um dock de vidro para o Windows. O RigDeck também roda dentro dele como widget, então você tem seus atalhos e controles do PC no dock, sem servidor.
 - [**claude-usage-tray**](https://github.com/obrenoalvim/claude-usage-tray): ícone na bandeja com o uso de 5 horas do Claude Code.
 - [**win-mute**](https://github.com/obrenoalvim/win-mute): toolkit PowerShell que desliga a IA do Windows, telemetria e bloatware.
 - [**claude-terminal-hub**](https://github.com/obrenoalvim/claude-terminal-hub): retome sessões do Claude Code em até quatro painéis de terminal.

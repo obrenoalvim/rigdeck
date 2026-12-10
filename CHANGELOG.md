@@ -7,6 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Screen preview: a 🖥️ button in the media bar opens a screenshot of each
+  monitor (JPEG, captured on demand, nothing stored) so you can check the PC
+  from your phone. New `GET /api/screens/:index` route. Needs the `scripts`
+  folder excluded from Windows Defender, whose AMSI flags screen-capture
+  PowerShell.
 - Right-click menu on the deck: on a tile (run/open, edit, pin, duplicate,
   remove) or on the background (add programs, add disk folder, new folder,
   new shortcut), using the same flows as the CONFIG panel.
