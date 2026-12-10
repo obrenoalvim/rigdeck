@@ -32,6 +32,7 @@ export function enableTileDrag(grid, { getParentId, onReordered }) {
     if (over && over !== tile && grid.contains(over)) {
       const sourceBefore = tile.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_FOLLOWING;
       over.parentNode.insertBefore(tile, sourceBefore ? over.nextSibling : over);
+      tile.setPointerCapture(drag.pointerId);
     }
     const rect = grid.getBoundingClientRect();
     if (e.clientX < rect.left + EDGE_PX) grid.scrollLeft -= SCROLL_STEP;
@@ -95,7 +96,7 @@ export function enableTileDrag(grid, { getParentId, onReordered }) {
     press = p;
   });
 
-  grid.addEventListener('pointermove', (e) => {
+  window.addEventListener('pointermove', (e) => {
     if (drag) {
       if (e.pointerId === drag.pointerId) moveDrag(e);
       return;
@@ -107,17 +108,23 @@ export function enableTileDrag(grid, { getParentId, onReordered }) {
     else forget();
   });
 
-  grid.addEventListener('pointerup', () => {
-    if (drag) endDrag(true);
-    else forget();
+  window.addEventListener('pointerup', (e) => {
+    if (drag) {
+      if (e.pointerId === drag.pointerId) endDrag(true);
+    } else if (press && e.pointerId === press.id) {
+      forget();
+    }
   });
 
-  grid.addEventListener('pointercancel', () => {
-    if (drag) endDrag(false);
-    else forget();
+  window.addEventListener('pointercancel', (e) => {
+    if (drag) {
+      if (e.pointerId === drag.pointerId) endDrag(false);
+    } else if (press && e.pointerId === press.id) {
+      forget();
+    }
   });
 
-  grid.addEventListener(
+  window.addEventListener(
     'touchmove',
     (e) => {
       if (drag || press?.armed) e.preventDefault();
