@@ -275,10 +275,96 @@ function buildGraphicEq(gains) {
   const bandsEl = document.createElement('div');
   bandsEl.className = 'eq-bands';
   const sliders = [];
-
-  const send = () =>
-    api('/audio/eq', { method: 'POST', body: JSON.stringify({ bands: sliders.map((s) => Number(s.value)) }) });
+  const vals = [];
   const fmt = (v) => `${v > 0 ? '+' : ''}${v}dB`;
+  const currentBands = () => sliders.map((s) => Number(s.value));
+  const send = () => api('/audio/eq', { method: 'POST', body: JSON.stringify({ bands: currentBands() }) });
+
+  const presetsEl = document.createElement('div');
+  presetsEl.className = 'eq-presets';
+  let presets = [];
+
+  const markActive = () => {
+    const cur = currentBands();
+    presetsEl.querySelectorAll('.eq-preset').forEach((chip) => {
+      const p = presets.find((x) => x.id === chip.dataset.id);
+      chip.classList.toggle('active', !!p && p.bands.every((v, i) => v === cur[i]));
+    });
+  };
+
+  const applyPreset = (preset) => {
+    sliders.forEach((s, i) => {
+      s.value = preset.bands[i];
+      vals[i].textContent = fmt(preset.bands[i]);
+    });
+    markActive();
+    send().catch((e) => showToast(`Erro no EQ: ${e.message}`, false));
+  };
+
+  const buildPresetChip = (preset) => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'sound-chip eq-preset';
+    chip.dataset.id = preset.id;
+
+    const label = document.createElement('span');
+    label.textContent = preset.name;
+
+    const del = document.createElement('span');
+    del.className = 'sound-chip-del';
+    del.textContent = '×';
+    del.title = 'Remover';
+    del.setAttribute('role', 'button');
+    del.setAttribute('tabindex', '0');
+    del.setAttribute('aria-label', `Remover preset ${preset.name}`);
+    const removePreset = async () => {
+      try {
+        await api(`/audio/eq/presets/${preset.id}`, { method: 'DELETE' });
+      } catch (err) {
+        showToast(`Erro removendo preset: ${err.message}`, false);
+        return;
+      }
+      loadPresets();
+    };
+    del.onclick = (e) => {
+      e.stopPropagation();
+      removePreset();
+    };
+    del.onkeydown = (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      e.stopPropagation();
+      removePreset();
+    };
+
+    chip.append(label, del);
+    chip.onclick = () => applyPreset(preset);
+    return chip;
+  };
+
+  const renderPresets = () => {
+    presetsEl.innerHTML = '';
+    if (!presets.length) {
+      const empty = document.createElement('span');
+      empty.className = 'eq-presets-empty';
+      empty.textContent = 'Nenhum preset salvo';
+      presetsEl.appendChild(empty);
+    }
+    presets.forEach((p) => presetsEl.appendChild(buildPresetChip(p)));
+    markActive();
+  };
+
+  const loadPresets = async () => {
+    try {
+      presets = await api('/audio/eq/presets');
+    } catch (e) {
+      presets = [];
+      presetsEl.innerHTML = '';
+      showToast(`Erro lendo presets: ${e.message}`, false);
+      return;
+    }
+    renderPresets();
+  };
 
   EQ_BANDS.forEach((_, i) => {
     const band = document.createElement('div');
@@ -287,6 +373,7 @@ function buildGraphicEq(gains) {
     const val = document.createElement('span');
     val.className = 'eq-val';
     val.textContent = fmt(gains[i]);
+    vals.push(val);
 
     const faderWrap = document.createElement('div');
     faderWrap.className = 'fader-wrap eq-fader';
@@ -300,6 +387,7 @@ function buildGraphicEq(gains) {
     slider.setAttribute('aria-label', `Banda ${EQ_LABELS[i]}Hz`);
     slider.addEventListener('input', () => {
       val.textContent = fmt(Number(slider.value));
+      markActive();
       debounce('eq', () => send().catch((e) => showToast(`Erro no EQ: ${e.message}`, false)), 150);
     });
     faderWrap.addEventListener('dblclick', () => {
@@ -327,7 +415,39 @@ function buildGraphicEq(gains) {
       s.dispatchEvent(new Event('input'));
     });
 
-  panel.append(bandsEl, resetBtn);
+  const saveRow = document.createElement('div');
+  saveRow.className = 'eq-save';
+  const nameInput = document.createElement('input');
+  nameInput.id = 'eq-preset-name';
+  nameInput.placeholder = 'Nome do preset';
+  nameInput.maxLength = 40;
+  const saveBtn = document.createElement('button');
+  saveBtn.className = 'btn-ghost small';
+  saveBtn.textContent = 'SALVAR PRESET';
+  const savePreset = async () => {
+    const name = nameInput.value.trim();
+    if (!name) {
+      showToast('Dá um nome pro preset.', false);
+      return;
+    }
+    try {
+      await api('/audio/eq/presets', { method: 'POST', body: JSON.stringify({ name, bands: currentBands() }) });
+    } catch (e) {
+      showToast(`Erro salvando preset: ${e.message}`, false);
+      return;
+    }
+    nameInput.value = '';
+    loadPresets();
+    showToast(`Preset "${name}" salvo.`);
+  };
+  saveBtn.onclick = savePreset;
+  nameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') savePreset();
+  });
+  saveRow.append(nameInput, saveBtn);
+
+  panel.append(presetsEl, bandsEl, resetBtn, saveRow);
+  loadPresets();
   return panel;
 }
 
