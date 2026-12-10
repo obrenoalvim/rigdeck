@@ -185,7 +185,7 @@ function killProcess(processName: string): Promise<StepResult> {
   });
 }
 
-function killByPid(pid: number): Promise<StepResult> {
+export function killByPid(pid: number): Promise<StepResult> {
   return new Promise((resolve) => {
     execFile('taskkill', ['/F', '/PID', String(pid), '/T'], (err, _stdout, stderr) => {
       resolve(err ? { ok: false, error: (stderr || err.message).trim() } : { ok: true, note: 'encerrado pelo PID exato' });
