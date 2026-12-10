@@ -1,6 +1,7 @@
 import { api } from './api.js';
 import { state } from './state.js';
 import { showToast } from './toast.js';
+import { enableTileDrag } from './tile-drag.js';
 
 const grid = document.getElementById('grid');
 const gridDots = document.getElementById('grid-dots');
@@ -531,3 +532,11 @@ async function killPresetAction(id, btn) {
     showToast(`PC OFFLINE OU ERRO: ${e.message}`, false);
   }
 }
+
+enableTileDrag(grid, {
+  getParentId: () => state.currentFolderId,
+  onReordered: (list) => {
+    if (list) state.presets = list;
+    renderGrid();
+  },
+});
