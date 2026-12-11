@@ -30,6 +30,8 @@ try {
     $props = Await-WinRtOperation $propsOp ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
     $playbackInfo = $session.GetPlaybackInfo()
     $isPlaying = $playbackInfo.PlaybackStatus -eq [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Playing
+    $timeline = $session.GetTimelineProperties()
+    $endSeconds = $timeline.EndTime.TotalSeconds
 
     Write-Output (@{
         ok = $true
@@ -37,6 +39,8 @@ try {
         title = $props.Title
         artist = $props.Artist
         app = $session.SourceAppUserModelId
+        position = [math]::Round($timeline.Position.TotalSeconds)
+        duration = $(if ($endSeconds -gt 0) { [math]::Round($endSeconds) } else { $null })
     } | ConvertTo-Json -Compress)
 } catch {
     Write-Output (@{ ok = $false; error = $_.Exception.Message } | ConvertTo-Json -Compress)
