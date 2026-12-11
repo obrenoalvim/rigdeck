@@ -1964,3 +1964,19 @@ body.tile-dragging #grid { scroll-snap-type: none; }
 @media (max-width: 480px) {
   .games-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
 }
+
+.widget-mic.on .widget-sub { color: var(--ok); }
+.widget-mic.off .widget-sub { color: var(--fail); }
+
+.weather-hours { display: flex; gap: 10px; width: min(360px, 100%); overflow-x: auto; padding: 6px 24px; scrollbar-width: none; mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); -webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
+.weather-hours::-webkit-scrollbar { display: none; }
+.weather-hour { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 52px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-dim); }
+.weather-hour-icon { font-size: 20px; }
+.weather-hour-temp { color: var(--text); }
+
+.music-tile-cover { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; }
+.music-tile-title { max-width: 100%; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.music-cover { width: min(70vw, 280px); aspect-ratio: 1 / 1; border-radius: 16px; object-fit: cover; background: var(--panel-raised); }
+.music-panel-title { font-family: var(--font-display); font-size: clamp(18px, 3vw, 24px); text-align: center; }
+.music-progress { width: min(360px, 100%); height: 6px; border-radius: 3px; background: var(--edge); overflow: hidden; }
+.music-progress-fill { display: block; height: 100%; width: 0; background: var(--accent); }
