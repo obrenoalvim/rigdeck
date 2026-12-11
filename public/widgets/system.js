@@ -1,4 +1,4 @@
-import { registerWidget } from './registry.js';
+import { registerWidget, refreshWidgetTiles } from './registry.js';
 import { api } from '../api.js';
 import { showToast } from '../toast.js';
 import { openModal } from '../picker.js';
@@ -87,17 +87,17 @@ registerWidget({
   onTap: toggleMic,
 });
 
-function askCity() {
+function askCity(current) {
   const modal = openModal('Clima', 'Cidade para a previsão.');
   const input = el('input', 'picker-search');
   input.type = 'text';
   input.placeholder = 'Ex: São Paulo';
   input.setAttribute('aria-label', 'Cidade');
-  input.value = localStorage.getItem(CITY_KEY) ?? '';
+  input.value = current || localStorage.getItem(CITY_KEY) || '';
   const cancel = el('button', 'btn-ghost', 'CANCELAR');
   cancel.type = 'button';
   cancel.onclick = () => modal.finish(null);
-  const ok = el('button', 'btn-solid', 'ADICIONAR');
+  const ok = el('button', 'btn-solid', current ? 'SALVAR' : 'ADICIONAR');
   ok.type = 'button';
   const submit = () => {
     const city = input.value.trim();
@@ -185,6 +185,26 @@ function openWeatherPanel(host, preset) {
     const next = weather.tomorrow;
     tomorrow.textContent = `Amanhã: ${Math.round(next.max)}° / ${Math.round(next.min)}° ${weatherInfo(next.code).emoji}`;
   };
+
+  const change = el('button', 'btn-ghost small', 'TROCAR CIDADE');
+  change.type = 'button';
+  change.onclick = async () => {
+    const next = await askCity(city);
+    if (next === null) return;
+    try {
+      const widget = { ...preset.widget, options: { ...preset.widget.options, city: next } };
+      await api(`/presets/${preset.id}`, { method: 'PUT', body: JSON.stringify({ widget }) });
+      preset.widget = widget;
+      localStorage.setItem(CITY_KEY, next);
+      refreshWidgetTiles();
+      host.replaceChildren();
+      openWeatherPanel(host, preset);
+      showToast(`Cidade trocada para ${next}.`);
+    } catch (e) {
+      showToast(`Erro trocando cidade: ${e.message}`, false);
+    }
+  };
+  host.append(change);
 
   api(weatherPath(city)).then(show, () => show(null));
 }

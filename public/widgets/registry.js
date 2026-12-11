@@ -7,6 +7,8 @@ const panelTitle = document.getElementById('widget-panel-title');
 const panelBody = document.getElementById('widget-panel-body');
 const CATEGORIES = ['Tempo', 'Jogos', 'Sistema', 'Dia a dia'];
 const TICK_MS = 250;
+const HOLD_MS = 600;
+const HOLD_SLOP_PX = 8;
 
 export const WIDGETS = new Map();
 
@@ -85,6 +87,33 @@ export function buildWidgetTile(preset, i) {
   else face.textContent = 'Widget indisponível';
 
   btn.append(idx, face);
+  if (def?.holdHint) btn.title = def.holdHint;
+  if (def?.onHold) {
+    let timer = null;
+    let origin = null;
+    const cancel = () => clearTimeout(timer);
+    const swallowClick = (e) => {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    };
+    btn.onpointerdown = (e) => {
+      if (e.button !== 0) return;
+      origin = { x: e.clientX, y: e.clientY };
+      cancel();
+      timer = setTimeout(() => {
+        navigator.vibrate?.(30);
+        btn.addEventListener('click', swallowClick, { capture: true, once: true });
+        setTimeout(() => btn.removeEventListener('click', swallowClick, { capture: true }), 500);
+        def.onHold(preset, btn);
+      }, HOLD_MS);
+    };
+    btn.onpointermove = (e) => {
+      if (origin && Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > HOLD_SLOP_PX) cancel();
+    };
+    btn.onpointerup = cancel;
+    btn.onpointercancel = cancel;
+    btn.onpointerleave = cancel;
+  }
   btn.onclick = () => {
     if (!def) return;
     if (def.onTap) def.onTap(preset, btn);
