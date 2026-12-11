@@ -55,8 +55,8 @@ namespace AudioLib {
         void SetChannelVolumeLevelScalar(int nChannel, float fLevel, IntPtr pguidEventContext);
         void GetChannelVolumeLevel(int nChannel, out float pfLevelDB);
         void GetChannelVolumeLevelScalar(int nChannel, out float pfLevel);
-        void SetMute(bool bMute, IntPtr pguidEventContext);
-        void GetMute(out bool pbMute);
+        void SetMute([MarshalAs(UnmanagedType.Bool)] bool bMute, IntPtr pguidEventContext);
+        void GetMute([MarshalAs(UnmanagedType.Bool)] out bool pbMute);
         void GetVolumeStepInfo(out int pnStep, out int pnStepCount);
         void VolumeStepUp(IntPtr pguidEventContext);
         void VolumeStepDown(IntPtr pguidEventContext);
@@ -79,7 +79,7 @@ namespace AudioLib {
         void GetSessionInstanceIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string pRetVal);
         void GetProcessId(out int pRetVal);
         [PreserveSig] int IsSystemSoundsSession();
-        void SetDuckingPreference(bool optOut);
+        void SetDuckingPreference([MarshalAs(UnmanagedType.Bool)] bool optOut);
     }
 
     [Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -103,8 +103,8 @@ namespace AudioLib {
     internal interface ISimpleAudioVolume {
         void SetMasterVolume(float fLevel, IntPtr EventContext);
         void GetMasterVolume(out float pfLevel);
-        void SetMute(bool bMute, IntPtr EventContext);
-        void GetMute(out bool pbMute);
+        void SetMute([MarshalAs(UnmanagedType.Bool)] bool bMute, IntPtr EventContext);
+        void GetMute([MarshalAs(UnmanagedType.Bool)] out bool pbMute);
     }
 
     // Nivel de pico (0.0-1.0) pro VU meter -- o mesmo objeto que representa o
