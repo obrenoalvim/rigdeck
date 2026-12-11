@@ -603,7 +603,7 @@ function paintOutputViews() {
     badge.className = `eq-badge ${cls}`;
   }
   const notice = document.getElementById('audio-output-notice');
-  if (notice) notice.hidden = outputStatus?.apoOn !== false;
+  if (notice) notice.style.display = outputStatus?.apoOn !== false ? '' : 'none';
 }
 
 async function fetchOutputStatus() {
