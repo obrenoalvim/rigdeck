@@ -91,7 +91,15 @@ export function buildWidgetTile(preset, i) {
   if (def?.onHold) {
     let timer = null;
     let origin = null;
+    let swallow = null;
     const cancel = () => clearTimeout(timer);
+    const release = () => {
+      cancel();
+      if (!swallow) return;
+      const stop = swallow;
+      swallow = null;
+      setTimeout(() => btn.removeEventListener('click', stop, { capture: true }), 500);
+    };
     const swallowClick = (e) => {
       e.stopImmediatePropagation();
       e.preventDefault();
@@ -102,17 +110,17 @@ export function buildWidgetTile(preset, i) {
       cancel();
       timer = setTimeout(() => {
         navigator.vibrate?.(30);
-        btn.addEventListener('click', swallowClick, { capture: true, once: true });
-        setTimeout(() => btn.removeEventListener('click', swallowClick, { capture: true }), 500);
+        swallow = swallowClick;
+        btn.addEventListener('click', swallow, { capture: true });
         def.onHold(preset, btn);
       }, HOLD_MS);
     };
     btn.onpointermove = (e) => {
       if (origin && Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > HOLD_SLOP_PX) cancel();
     };
-    btn.onpointerup = cancel;
-    btn.onpointercancel = cancel;
-    btn.onpointerleave = cancel;
+    btn.onpointerup = release;
+    btn.onpointercancel = release;
+    btn.onpointerleave = release;
   }
   btn.onclick = () => {
     if (!def) return;
