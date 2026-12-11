@@ -1,6 +1,6 @@
 import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
-import { execFile, spawn } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -626,7 +626,7 @@ app.post<{ Body: { id?: unknown; flow?: unknown } }>('/api/audio/devices/default
 
 app.post('/api/audio/apo/open', async (_request, reply) => {
   if (!fs.existsSync(APO_DEVICE_SELECTOR)) return reply.code(404).send({ error: 'Equalizer APO nao instalado' });
-  spawn(APO_DEVICE_SELECTOR, { detached: true, stdio: 'ignore' }).unref();
+  launch(APO_DEVICE_SELECTOR);
   return { ok: true };
 });
 
