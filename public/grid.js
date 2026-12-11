@@ -5,6 +5,7 @@ import { enableTileDrag } from './tile-drag.js';
 import { buildWidgetTile, refreshWidgetTiles } from './widgets/registry.js';
 import './widgets/timers.js';
 import './widgets/games.js';
+import './widgets/system.js';
 
 const grid = document.getElementById('grid');
 const gridDots = document.getElementById('grid-dots');
