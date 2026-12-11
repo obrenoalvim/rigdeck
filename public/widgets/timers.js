@@ -80,9 +80,16 @@ const lastTapAt = new Map();
 
 function paintStopwatch(face, preset) {
   const s = stopwatchState(preset.id);
+  const ms = elapsed(s, Date.now());
   const { value, sub } = faceParts(face);
-  setText(value, formatClock(elapsed(s, Date.now())));
-  setText(sub, s.running ? 'rodando' : 'parado');
+  setText(value, formatClock(ms));
+  setText(sub, s.running ? 'rodando' : ms === 0 ? 'parado' : 'segure p/ zerar');
+}
+
+function stopwatchHold(preset, tile) {
+  writeState(preset.id, { ...reset(), laps: [] });
+  paintStopwatch(tile.querySelector('.widget-face'), preset);
+  showToast('Zerado.');
 }
 
 function stopwatchTap(preset, tile) {
@@ -162,6 +169,12 @@ function paintTimer(face, preset) {
   setText(value, formatClock(remaining(s.minutes * MIN, s, now)));
   setText(sub, `de ${s.minutes} min`);
   setTileAlarm(face, s.alarm);
+}
+
+function timerHold(preset, tile) {
+  writeState(preset.id, { ...reset(), minutes: timerState(preset).minutes, alarm: false });
+  paintTimer(tile.querySelector('.widget-face'), preset);
+  showToast('Zerado.');
 }
 
 function timerTap(preset, tile) {
@@ -267,6 +280,12 @@ function paintPomodoro(face, preset) {
   setText(sub, phaseLabel(p));
 }
 
+function pomodoroHold(preset, tile) {
+  writeState(preset.id, reset());
+  paintPomodoro(tile.querySelector('.widget-face'), preset);
+  showToast('Zerado.');
+}
+
 function openPomodoroPanel(host, preset) {
   const big = el('div', 'widget-big');
   const sub = el('div', 'widget-sub');
@@ -322,6 +341,8 @@ registerWidget({
   description: 'Conta o tempo, com voltas',
   ...paintWidget(paintStopwatch),
   onTap: stopwatchTap,
+  onHold: stopwatchHold,
+  holdHint: 'Segure para zerar',
   openPanel: openStopwatchPanel,
 });
 
@@ -334,6 +355,8 @@ registerWidget({
   onAdd: async () => ({ minutes: 5 }),
   ...paintWidget(paintTimer),
   onTap: timerTap,
+  onHold: timerHold,
+  holdHint: 'Segure para zerar',
   openPanel: openTimerPanel,
 });
 
@@ -344,5 +367,7 @@ registerWidget({
   category: 'Tempo',
   description: 'Foco de 25 min com pausas',
   ...paintWidget(paintPomodoro),
+  onHold: pomodoroHold,
+  holdHint: 'Segure para zerar',
   openPanel: openPomodoroPanel,
 });

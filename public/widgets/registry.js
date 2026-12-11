@@ -7,6 +7,8 @@ const panelTitle = document.getElementById('widget-panel-title');
 const panelBody = document.getElementById('widget-panel-body');
 const CATEGORIES = ['Tempo', 'Jogos', 'Sistema', 'Dia a dia'];
 const TICK_MS = 250;
+const HOLD_MS = 600;
+const HOLD_SLOP_PX = 8;
 
 export const WIDGETS = new Map();
 
@@ -85,6 +87,48 @@ export function buildWidgetTile(preset, i) {
   else face.textContent = 'Widget indisponível';
 
   btn.append(idx, face);
+  if (def?.holdHint) btn.title = def.holdHint;
+  if (def?.onHold) {
+    let timer = null;
+    let origin = null;
+    let swallow = null;
+    let pointerType = null;
+    const cancel = () => clearTimeout(timer);
+    const release = () => {
+      cancel();
+      if (!swallow) return;
+      const stop = swallow;
+      swallow = null;
+      setTimeout(() => btn.removeEventListener('click', stop, { capture: true }), 500);
+    };
+    const swallowClick = (e) => {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    };
+    btn.oncontextmenu = (e) => {
+      if (pointerType === 'mouse') return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    btn.onpointerdown = (e) => {
+      pointerType = e.pointerType;
+      if (e.button !== 0) return;
+      origin = { x: e.clientX, y: e.clientY };
+      cancel();
+      timer = setTimeout(() => {
+        navigator.vibrate?.(30);
+        swallow = swallowClick;
+        btn.addEventListener('click', swallow, { capture: true });
+        def.onHold(preset, btn);
+      }, HOLD_MS);
+    };
+    btn.onpointermove = (e) => {
+      if (origin && Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > HOLD_SLOP_PX) cancel();
+    };
+    btn.onpointerup = release;
+    btn.onpointercancel = release;
+    btn.onpointerleave = release;
+  }
   btn.onclick = () => {
     if (!def) return;
     if (def.onTap) def.onTap(preset, btn);
