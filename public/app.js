@@ -10,6 +10,7 @@ import { pollNowPlaying } from './now-playing.js';
 import './context-menu.js';
 import './screens.js';
 import './apps.js';
+import './theme.js';
 
 async function loadAll() {
   state.monitors = await api('/monitors');
