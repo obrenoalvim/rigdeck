@@ -376,3 +376,71 @@ registerWidget({
   renderTile: (face, np) => paintMusic(face, np),
   openPanel: openMusicPanel,
 });
+
+let outputNow = null;
+
+function paintOutputFace(face, devices) {
+  const { value, sub } = faceParts(face);
+  const output = devices.render.find((d) => d.default);
+  if (!output) return setText(value, 'Sem saída');
+  setText(value, output.name.split(' (')[0]);
+  setText(sub, output.apo ? 'EQ ativo' : 'EQ inativo');
+}
+
+function paintAllOutput() {
+  if (!outputNow) return;
+  for (const face of tileFaces('output')) paintOutputFace(face, outputNow);
+}
+
+async function setDefaultOutput(id, name) {
+  try {
+    await api('/audio/devices/default', { method: 'POST', body: JSON.stringify({ id, flow: 'render' }) });
+    outputNow = await api('/audio/devices');
+  } catch (e) {
+    showToast(`Erro trocando saída: ${e.message}`, false);
+    return false;
+  }
+  paintAllOutput();
+  showToast(`Saída: ${name}`);
+  return true;
+}
+
+function openOutputPanel(host) {
+  host.classList.add('widget-col');
+  const choices = el('div', 'output-choices');
+  host.append(choices);
+
+  const paintChoices = (devices) => {
+    choices.replaceChildren(
+      ...devices.render.map((d) => {
+        const btn = el('button', d.default ? 'btn-solid' : 'btn-ghost', d.name);
+        btn.type = 'button';
+        btn.setAttribute('aria-pressed', String(d.default));
+        btn.onclick = async () => {
+          if (await setDefaultOutput(d.id, d.name)) paintChoices(outputNow);
+        };
+        return btn;
+      })
+    );
+  };
+  api('/audio/devices').then(paintChoices, () => showToast('Erro lendo saídas', false));
+}
+
+registerWidget({
+  type: 'output',
+  label: 'Saída de som',
+  icon: '🔈',
+  category: 'Sistema',
+  description: 'Troca entre fone e caixa num toque',
+  poll: {
+    ms: 5000,
+    fetch: async () => {
+      outputNow = await api('/audio/devices');
+      return outputNow;
+    },
+  },
+  renderTile: (face) => {
+    if (outputNow) paintOutputFace(face, outputNow);
+  },
+  openPanel: openOutputPanel,
+});

@@ -31,7 +31,7 @@ export interface Sound {
   keybind: string | null;
 }
 
-export const WIDGET_TYPES = ['stopwatch', 'timer', 'pomodoro', 'games', 'mic', 'weather', 'network', 'music', 'cs2'];
+export const WIDGET_TYPES = ['stopwatch', 'timer', 'pomodoro', 'games', 'mic', 'weather', 'network', 'music', 'cs2', 'output'];
 
 export interface Preset {
   id: string;

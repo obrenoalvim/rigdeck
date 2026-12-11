@@ -1,11 +1,17 @@
 import { api } from './api.js';
 import { showToast } from './toast.js';
 import { createLatestSender } from './volume-sender.js';
+import { openModal } from './picker.js';
 
 const modal = document.getElementById('audio-mixer');
 const channelsEl = document.getElementById('audio-channels');
 const eqEl = document.getElementById('audio-eq');
 const soundsEl = document.getElementById('audio-sounds');
+const devicesEl = document.getElementById('audio-devices');
+const APP_OUTPUT_TIP_KEY = 'rigdeck.appOutputTip';
+const APP_OUTPUT_TTL = 30000;
+const appOutputCache = new Map();
+let renderOutputs = null;
 
 let pollTimer = null;
 let meterSource = null;
@@ -65,7 +71,7 @@ function fallbackIcon(icon = '🔊') {
 
 const CHANNEL_COLORS = ['#ff8a1e', '#a855f7', '#22c55e', '#06b6d4', '#ec4899', '#eab308'];
 
-function buildChannelStrip({ key, label, icon, iconPath, volume, muted, onVolume, onMute, color }) {
+function buildChannelStrip({ key, label, icon, iconPath, volume, muted, onVolume, onMute, color, outputPid }) {
   const strip = document.createElement('div');
   strip.className = 'channel-strip';
   strip.style.setProperty('--ch', color);
@@ -86,6 +92,7 @@ function buildChannelStrip({ key, label, icon, iconPath, volume, muted, onVolume
   labelEl.textContent = label;
   labelEl.title = label;
   strip.appendChild(labelEl);
+  if (outputPid) strip.appendChild(buildAppOutputButton(outputPid, label));
 
   const valEl = document.createElement('span');
   valEl.className = 'channel-val';
@@ -188,6 +195,7 @@ async function refreshAudioState() {
         buildChannelStrip({
           color: CHANNEL_COLORS[(i + 2) % CHANNEL_COLORS.length],
           key: session.pid,
+          outputPid: session.pid,
           label: session.displayName || session.processName,
           icon: '🔊',
           iconPath: session.exePath ? `/api/icon?path=${encodeURIComponent(session.exePath)}` : null,
@@ -580,10 +588,251 @@ function buildGraphicEq(gains) {
   return panel;
 }
 
-async function refreshEq() {
-  let eq;
+async function fetchOutputStatus() {
+  const [devices, eq] = await Promise.all([api('/audio/devices'), api('/audio/eq')]);
+  const output = devices.render.find((d) => d.default) ?? null;
+  renderOutputs = devices.render;
+  return { devices, eq, output, apoOn: Boolean(output?.apo) };
+}
+
+async function outputList() {
+  if (!renderOutputs) await fetchOutputStatus();
+  return renderOutputs;
+}
+
+function makeButton(text, className, onClick) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = className;
+  btn.textContent = text;
+  btn.onclick = onClick;
+  return btn;
+}
+
+function guideRow(ok, title, detail, actions = []) {
+  const row = document.createElement('div');
+  row.className = 'guide-step';
+  const mark = document.createElement('span');
+  mark.className = 'guide-mark';
+  mark.textContent = ok ? '✅' : '⚠️';
+  const body = document.createElement('div');
+  const head = document.createElement('strong');
+  head.textContent = title;
+  body.append(head);
+  if (detail) {
+    const p = document.createElement('p');
+    p.textContent = detail;
+    body.append(p);
+  }
+  if (actions.length) {
+    const bar = document.createElement('div');
+    bar.className = 'guide-actions';
+    bar.append(...actions);
+    body.append(bar);
+  }
+  row.append(mark, body);
+  return row;
+}
+
+async function openApoConfigurator() {
   try {
-    eq = await api('/audio/eq');
+    await api('/audio/apo/open', { method: 'POST' });
+  } catch (e) {
+    showToast(`Erro abrindo o configurador: ${e.message}`, false);
+    return;
+  }
+  showToast('Aceite o aviso do Windows no PC.');
+}
+
+async function paintGuide(container) {
+  let status;
+  try {
+    status = await fetchOutputStatus();
+  } catch (e) {
+    container.replaceChildren(guideRow(false, 'Erro lendo o estado do som', e.message));
+    return;
+  }
+  const { eq, output, apoOn } = status;
+  const name = output?.name ?? 'saída padrão';
+  const rows = [];
+
+  if (eq.installed) {
+    rows.push(guideRow(true, '1. Equalizer APO instalado'));
+  } else {
+    const link = document.createElement('a');
+    link.className = 'btn-ghost small';
+    link.href = 'https://sourceforge.net/projects/equalizerapo/';
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = 'BAIXAR';
+    rows.push(guideRow(false, '1. Equalizer APO instalado', 'O equalizador usa o Equalizer APO, gratuito.', [link]));
+  }
+
+  rows.push(guideRow(apoOn, `2. Saída atual: ${name}`, apoOn ? 'O EQ está ativo nela.' : 'O EQ está inativo nela.'));
+
+  if (!apoOn) {
+    rows.push(
+      guideRow(
+        false,
+        '3. Ative o APO nessa saída',
+        `Toque em ABRIR CONFIGURADOR, aceite o aviso do Windows no PC, marque ${name} na lista, clique em OK e reinicie se ele pedir.`,
+        [
+          makeButton('ABRIR CONFIGURADOR', 'btn-solid small', openApoConfigurator),
+          makeButton('VERIFICAR DE NOVO', 'btn-ghost small', () => paintGuide(container)),
+        ]
+      )
+    );
+  }
+
+  const note = document.createElement('p');
+  note.className = 'guide-note';
+  note.textContent =
+    'O equalizador vale para todo o som da saída. Para cada app ir para uma saída diferente, use o botão de saída no canal do app.';
+  container.replaceChildren(...rows, note);
+}
+
+function openGuide() {
+  const modal = openModal('Como fazer o som obedecer', 'Passos com o estado atual do seu PC.');
+  const steps = document.createElement('div');
+  steps.className = 'guide-steps';
+  modal.body.append(steps);
+  modal.footer.append(makeButton('FECHAR', 'btn-ghost', () => modal.finish(null)));
+  paintGuide(steps);
+}
+
+function buildOutputNotice() {
+  const notice = document.createElement('div');
+  notice.className = 'output-notice';
+  const text = document.createElement('span');
+  text.textContent = 'O equalizador não está ativo nesta saída.';
+  notice.append(text, makeButton('COMO ATIVAR', 'btn-ghost small', openGuide));
+  return notice;
+}
+
+function eqBadge({ eq, apoOn }) {
+  const badge = document.createElement('button');
+  badge.type = 'button';
+  badge.className = `eq-badge ${apoOn ? 'on' : 'off'}`;
+  badge.textContent = !eq.installed ? 'Sem Equalizer APO' : apoOn ? 'EQ ativo' : 'EQ inativo nesta saída';
+  badge.onclick = openGuide;
+  return badge;
+}
+
+function deviceField(labelText, list, flow, extras = []) {
+  const id = `audio-${flow}`;
+  const field = document.createElement('div');
+  field.className = 'device-field';
+  const label = document.createElement('label');
+  label.htmlFor = id;
+  label.textContent = labelText;
+  const select = document.createElement('select');
+  select.id = id;
+  list.forEach((d) => select.append(new Option(d.name, d.id, d.default, d.default)));
+  select.onchange = () => setDefaultDevice(select.value, flow, labelText, list);
+  const row = document.createElement('div');
+  row.className = 'device-row';
+  row.append(select, ...extras);
+  field.append(label, row);
+  return field;
+}
+
+async function setDefaultDevice(id, flow, labelText, list) {
+  const device = list.find((d) => d.id === id);
+  try {
+    await api('/audio/devices/default', { method: 'POST', body: JSON.stringify({ id, flow }) });
+    showToast(`${labelText}: ${device.name}`);
+  } catch (e) {
+    showToast(`Erro trocando ${labelText.toLowerCase()}: ${e.message}`, false);
+  }
+  refreshDevices();
+  refreshEq();
+}
+
+async function refreshDevices() {
+  let status;
+  try {
+    status = await fetchOutputStatus();
+  } catch (e) {
+    showToast(`Erro lendo saídas: ${e.message}`, false);
+    return;
+  }
+  devicesEl.replaceChildren(
+    deviceField('Saída', status.devices.render, 'render', [eqBadge(status)]),
+    deviceField('Entrada', status.devices.capture, 'capture')
+  );
+}
+
+async function appOutputOf(pid) {
+  const hit = appOutputCache.get(pid);
+  if (hit && Date.now() - hit.at < APP_OUTPUT_TTL) return hit.deviceId;
+  const { deviceId } = await api(`/audio/session/${pid}/output`);
+  appOutputCache.set(pid, { deviceId, at: Date.now() });
+  return deviceId;
+}
+
+async function paintAppOutput(pid, btn) {
+  const deviceId = await appOutputOf(pid);
+  if (!deviceId) {
+    btn.textContent = 'Padrão';
+    return;
+  }
+  const outputs = await outputList();
+  btn.textContent = outputs.find((d) => d.id === deviceId)?.name ?? 'Outra saída';
+}
+
+async function setAppOutput(pid, btn, output) {
+  try {
+    await api(`/audio/session/${pid}/output`, { method: 'POST', body: JSON.stringify({ deviceId: output.id }) });
+  } catch (e) {
+    showToast(`Erro trocando saída do app: ${e.message}`, false);
+    return;
+  }
+  appOutputCache.set(pid, { deviceId: output.id, at: Date.now() });
+  btn.textContent = output.id ? output.name : 'Padrão';
+  if (!localStorage.getItem(APP_OUTPUT_TIP_KEY)) {
+    localStorage.setItem(APP_OUTPUT_TIP_KEY, '1');
+    showToast('Pode precisar reabrir o som do app para trocar.');
+  }
+}
+
+async function pickAppOutput(pid, btn, label) {
+  let outputs;
+  let current;
+  try {
+    [outputs, current] = await Promise.all([outputList(), appOutputOf(pid)]);
+  } catch (e) {
+    showToast(`Erro lendo saídas: ${e.message}`, false);
+    return;
+  }
+  const modal = openModal(`Saída de ${label}`, 'Escolha por onde o som deste app sai.');
+  const choices = document.createElement('div');
+  choices.className = 'output-choices';
+  [{ id: null, name: 'Padrão do Windows' }, ...outputs].forEach((o) => {
+    choices.append(
+      makeButton(o.name, o.id === current ? 'btn-solid' : 'btn-ghost', () => {
+        modal.finish(null);
+        setAppOutput(pid, btn, o);
+      })
+    );
+  });
+  modal.body.append(choices);
+  modal.footer.append(makeButton('CANCELAR', 'btn-ghost', () => modal.finish(null)));
+}
+
+function buildAppOutputButton(pid, label) {
+  const btn = makeButton('…', 'app-output-btn', () => pickAppOutput(pid, btn, label));
+  btn.setAttribute('aria-label', `Saída de ${label}`);
+  paintAppOutput(pid, btn).catch(() => {
+    btn.textContent = 'Indisponível';
+    btn.disabled = true;
+  });
+  return btn;
+}
+
+async function refreshEq() {
+  let status;
+  try {
+    status = await fetchOutputStatus();
   } catch (e) {
     eqEl.innerHTML = '';
     document.getElementById('audio-eq-auto').replaceChildren();
@@ -593,8 +842,10 @@ async function refreshEq() {
     eqEl.appendChild(hint);
     return;
   }
+  const { eq } = status;
 
   eqEl.innerHTML = '';
+  if (!status.apoOn) eqEl.appendChild(buildOutputNotice());
 
   if (!eq.installed) {
     document.getElementById('audio-eq-auto').replaceChildren();
@@ -823,6 +1074,7 @@ function stopMeterStream() {
 export function openAudioMixer() {
   modal.classList.add('open');
   refreshAudioState();
+  refreshDevices();
   refreshEq();
   refreshVoice();
   refreshSounds();
