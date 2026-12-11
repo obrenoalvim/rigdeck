@@ -169,8 +169,9 @@ foreach ($key in $uninstallKeys) {
 }
 
 # Dedup por nome (case-insensitive), prioridade: Epic/Steam antes do Menu Iniciar
+$ordered = @($results | Where-Object { $_.source -ne 'App' }) + @($results | Where-Object { $_.source -eq 'App' })
 $seen = @{}
-$deduped = foreach ($r in $results) {
+$deduped = foreach ($r in $ordered) {
     $key = $r.name.ToLower()
     if (-not $seen.ContainsKey($key)) {
         $seen[$key] = $true
