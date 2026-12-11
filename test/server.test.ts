@@ -49,6 +49,11 @@ test('GET /api/version retorna uma versao', async () => {
   assert.strictEqual(typeof body.version, 'string');
 });
 
+test('GET /api/client reconhece chamada local', async () => {
+  const body = await (await api('/api/client')).json();
+  assert.strictEqual(body.local, true);
+});
+
 test('GET /api/presets comeca vazio', async () => {
   const res = await api('/api/presets');
   assert.deepStrictEqual(await res.json(), []);

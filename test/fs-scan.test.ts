@@ -31,4 +31,5 @@ test('listRoots devolve so pastas existentes e inclui o drive do sistema', () =>
   const roots = listRoots();
   assert.ok(roots.every((r) => r.isDir && fs.existsSync(r.path)));
   assert.ok(roots.some((r) => r.path === os.homedir()));
+  assert.ok(roots.some((r) => /^[A-Z]:\\$/.test(r.path)));
 });
