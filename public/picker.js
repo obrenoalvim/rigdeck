@@ -214,8 +214,15 @@ export function parentOf(p) {
 }
 
 function crumbsOf(dir) {
-  const parts = dir.split(/[\\/]/).filter(Boolean);
-  return parts.map((name, i) => ({ name, path: i === 0 ? name + '\\' : parts.slice(0, i + 1).join('\\') }));
+  const unc = dir.match(/^\\\\[^\\]+\\[^\\]+/);
+  const names = dir.slice(unc ? unc[0].length : 0).split(/[\\/]/).filter(Boolean);
+  const crumbs = unc ? [{ name: unc[0], path: unc[0] + '\\' }] : [];
+  for (const name of names) {
+    const prev = crumbs.length ? crumbs[crumbs.length - 1].path : null;
+    const path = prev === null ? name + '\\' : (prev.endsWith('\\') ? prev : prev + '\\') + name;
+    crumbs.push({ name, path });
+  }
+  return crumbs;
 }
 
 function containingRoot(dir, roots) {

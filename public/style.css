@@ -2024,7 +2024,7 @@ body.tile-dragging #grid { scroll-snap-type: none; }
 }
 
 .picker-quick-item:hover { color: var(--text); }
-.picker-quick-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.picker-quick-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .picker-quick-item.active {
   color: var(--accent);
   background: var(--accent-soft);
@@ -2067,6 +2067,8 @@ body.tile-dragging #grid { scroll-snap-type: none; }
   .picker-body:has(.picker-quick) { display: flex; flex-direction: column; }
   .picker-quick {
     flex-direction: row;
+    flex-shrink: 0;
+    padding-inline: 24px;
     overflow-x: auto;
     overflow-y: hidden;
     mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
