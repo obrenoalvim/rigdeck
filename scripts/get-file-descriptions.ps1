@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory=$true)][string]$PathsJson
 )
 
-$paths = @(ConvertFrom-Json -InputObject $PathsJson)
+$paths = ConvertFrom-Json -InputObject $PathsJson
 $map = @{}
 foreach ($p in $paths) {
     $desc = $null
