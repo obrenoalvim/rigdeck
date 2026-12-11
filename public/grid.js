@@ -444,6 +444,7 @@ export async function renderGrid() {
 
   if (state.currentFsPath) {
     await renderFsLevel();
+    applyRunning();
     return;
   }
 
@@ -475,6 +476,24 @@ export async function renderGrid() {
   if (currentFolder) tiles.unshift(buildBackTile());
 
   paginate(tiles);
+  applyRunning();
+}
+
+let runningIds = new Set();
+
+function applyRunning() {
+  grid.querySelectorAll('.tile[data-preset-id]').forEach((tile) => {
+    tile.classList.toggle('running', runningIds.has(tile.dataset.presetId));
+  });
+}
+
+export async function pollRunning() {
+  try {
+    const { ids } = await api('/presets/running');
+    runningIds = new Set(ids);
+    applyRunning();
+  } catch {
+  }
 }
 
 async function runPreset(id, btn) {
