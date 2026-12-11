@@ -2110,7 +2110,9 @@ body.tile-dragging #grid { scroll-snap-type: none; }
 
 @media (max-height: 430px) {
   #audio-devices { gap: 6px; margin-bottom: 4px; }
+  #audio-devices .device-field { gap: 0; }
   #audio-devices .device-label { display: none; }
+  #audio-mixer .mixer-channels { padding: 4px 6px; }
   #audio-devices select { min-height: 30px; height: 30px; padding-top: 2px; padding-bottom: 2px; font-size: 12px; }
   #audio-devices .eq-badge { font-size: 10px; padding: 2px 8px; }
   .channel-strip .app-output-btn { font-size: 10px; padding: 1px 6px; min-height: 0; line-height: 1.4; }
