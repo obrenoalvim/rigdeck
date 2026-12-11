@@ -31,16 +31,19 @@ export interface Sound {
   keybind: string | null;
 }
 
+export const WIDGET_TYPES = ['stopwatch', 'timer', 'pomodoro', 'games', 'mic', 'weather', 'network', 'music', 'cs2'];
+
 export interface Preset {
   id: string;
   name: string;
-  kind?: 'folder' | 'launcher' | 'fs-folder';
+  kind?: 'folder' | 'launcher' | 'fs-folder' | 'widget';
   path?: string;
   icon?: string;
   parentId?: string | null;
   pinned?: boolean;
   steps?: PresetStep[];
   triggerProcess?: string | null;
+  widget?: { type: string; options?: Record<string, unknown> };
 }
 
 export interface Monitor {

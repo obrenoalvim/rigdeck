@@ -30,7 +30,7 @@ function el(tag, className, text) {
   return node;
 }
 
-function openModal(title, subtitle) {
+export function openModal(title, subtitle) {
   const overlay = el('div', 'picker-overlay');
   const box = el('div', 'picker-box');
   box.setAttribute('role', 'dialog');

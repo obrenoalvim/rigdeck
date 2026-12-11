@@ -32,7 +32,7 @@ import {
 import { sendObsRequest } from './lib/obs.js';
 import { decideEqAction, normalizeProcessName, type EqAutoState, type EqRule } from './lib/eq-auto.js';
 import { runningPresetIds } from './lib/running.js';
-import type { Monitor, Preset, Program, Sound } from './types.js';
+import { WIDGET_TYPES, type Monitor, type Preset, type Program, type Sound } from './types.js';
 
 process.on('uncaughtException', (err) => logError('uncaughtException', err.stack ?? err));
 process.on('unhandledRejection', (err) => logError('unhandledRejection', err));
@@ -131,6 +131,7 @@ app.get('/api/presets/running', async (_request, reply) => {
 });
 
 function fsFolderPathError(body: Partial<Preset>): string | null {
+  if (body.kind === 'widget' && !WIDGET_TYPES.includes(body.widget?.type ?? '')) return 'widget desconhecido';
   if (body.kind !== 'fs-folder') return null;
   const p = body.path;
   if (!p || !fs.existsSync(p) || !fs.statSync(p).isDirectory()) {

@@ -2,6 +2,8 @@ import { api } from './api.js';
 import { state } from './state.js';
 import { showToast } from './toast.js';
 import { enableTileDrag } from './tile-drag.js';
+import { buildWidgetTile, refreshWidgetTiles } from './widgets/registry.js';
+import './widgets/timers.js';
 
 const grid = document.getElementById('grid');
 const gridDots = document.getElementById('grid-dots');
@@ -9,7 +11,7 @@ const breadcrumbEl = document.getElementById('breadcrumb');
 
 const TILE_PALETTE = ['#ff8a1e', '#3ecf8e', '#4ea1ff', '#ff5c8a', '#c792ea', '#ffd166', '#5ee6d0'];
 
-function colorFor(key) {
+export function colorFor(key) {
   let h = 0;
   for (const c of String(key)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return TILE_PALETTE[h % TILE_PALETTE.length];
@@ -471,11 +473,13 @@ export async function renderGrid() {
   const tiles = ordered.map((item, i) => {
     if (item.kind === 'folder') return buildFolderTile(item, i, state.presets.filter((p) => p.parentId === item.id).length);
     if (item.kind === 'fs-folder') return buildFsFolderTile(item, i);
+    if (item.kind === 'widget') return buildWidgetTile(item, i);
     return buildTile(item, i);
   });
   if (currentFolder) tiles.unshift(buildBackTile());
 
   paginate(tiles);
+  refreshWidgetTiles();
   applyRunning();
 }
 

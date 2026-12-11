@@ -82,6 +82,7 @@
           <div class="editor-toolbar">
             <button class="btn-solid small" id="add-programs">＋ ADICIONAR PROGRAMAS</button>
             <button class="btn-ghost small" id="add-fs-folder">＋ PASTA DO DISCO</button>
+            <button class="btn-ghost small" id="add-widget">＋ WIDGET</button>
             <button class="btn-ghost small" id="refresh-programs">🔄 ATUALIZAR PROGRAMAS</button>
             <a class="btn-ghost small" id="export-btn" href="/api/export" download>⬇ EXPORTAR</a>
             <button class="btn-ghost small" id="import-btn">⬆ IMPORTAR</button>
@@ -180,6 +181,16 @@
         <button class="btn-solid" id="apps-refresh">🔄 ATUALIZAR</button>
         <button class="btn-ghost" id="apps-close">FECHAR</button>
       </div>
+    </div>
+  </section>
+
+  <section id="widget-panel">
+    <div class="editor-inner">
+      <div class="mixer-head">
+        <h2 id="widget-panel-title"></h2>
+        <button class="btn-ghost" id="widget-panel-close">FECHAR</button>
+      </div>
+      <div id="widget-panel-body"></div>
     </div>
   </section>
 
