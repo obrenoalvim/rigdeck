@@ -33,6 +33,8 @@ import { sendObsRequest } from './lib/obs.js';
 import { decideEqAction, normalizeProcessName, type EqAutoState, type EqRule } from './lib/eq-auto.js';
 import { runningPresetIds } from './lib/running.js';
 import { groupGames } from './lib/games.js';
+import { parseWlan, rates, type NetSample } from './lib/network.js';
+import { getWeather } from './lib/weather.js';
 import type { Monitor, Preset, Program, Sound } from './types.js';
 
 process.on('uncaughtException', (err) => logError('uncaughtException', err.stack ?? err));
@@ -299,6 +301,58 @@ app.get('/api/media/now-playing', async (_request, reply) => {
     return JSON.parse(await runPsScript('fast', 'get-now-playing.ps1', {}, 8000));
   } catch (e) {
     return reply.code(500).send({ ok: false, error: (e as Error).message });
+  }
+});
+
+let coverCache: { key: string; mime: string | null; bytes: Buffer | null } | null = null;
+app.get('/api/media/cover', async (_request, reply) => {
+  try {
+    const np = JSON.parse(await runPsScript('fast', 'get-now-playing.ps1', {}, 8000));
+    if (!np.ok || !np.title) return reply.code(404).send({ error: 'nada tocando' });
+    const key = `${np.title}|${np.artist ?? ''}`;
+    if (!coverCache || coverCache.key !== key) {
+      const cover = JSON.parse(await runPsScript('fast', 'get-media-cover.ps1', {}, 10000));
+      coverCache = {
+        key,
+        mime: cover.mime ?? null,
+        bytes: cover.mime ? Buffer.from(cover.base64, 'base64') : null,
+      };
+    }
+    if (!coverCache.bytes || !coverCache.mime) return reply.code(404).send({ error: 'sem capa' });
+    reply.header('Content-Type', coverCache.mime);
+    reply.header('Cache-Control', 'no-store');
+    return reply.send(coverCache.bytes);
+  } catch (e) {
+    return reply.code(500).send({ error: (e as Error).message });
+  }
+});
+
+let netPrev: NetSample | null = null;
+app.get('/api/widgets/network', async (_request, reply) => {
+  try {
+    const raw = JSON.parse(await runPsScript('fast', 'get-net-stats.ps1'));
+    const cur = { rx: Number(raw.rx), tx: Number(raw.tx), at: Date.now() };
+    const { ssid, signal } = parseWlan(String(raw.wlan ?? ''));
+    const speed = rates(netPrev, cur);
+    netPrev = cur;
+    return { ...speed, ssid, signal };
+  } catch (e) {
+    const err = e as Error;
+    logError('GET /api/widgets/network failed:', err.message);
+    return reply.code(500).send({ error: err.message });
+  }
+});
+
+app.get<{ Querystring: { city?: string } }>('/api/widgets/weather', async (request, reply) => {
+  const city = (request.query.city ?? '').trim();
+  if (city.length < 1 || city.length > 60) return reply.code(400).send({ error: 'cidade obrigatoria (1 a 60 caracteres)' });
+  try {
+    return await getWeather(city);
+  } catch (e) {
+    const err = e as Error;
+    if (err.message === 'cidade nao encontrada') return reply.code(404).send({ error: err.message });
+    logError('GET /api/widgets/weather failed:', err.message);
+    return reply.code(502).send({ error: err.message });
   }
 });
 
