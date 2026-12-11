@@ -10,9 +10,9 @@ export interface NetSample {
 }
 
 export function parseWlan(text: string): WlanInfo {
-  const ssid = /^\s*SSID\s*:\s*(.+?)\s*$/m.exec(text)?.[1] ?? null;
-  const signalText = /^\s*(?:Signal|Sinal)\s*:\s*(\d+)%/m.exec(text)?.[1];
-  return { ssid, signal: signalText === undefined ? null : Number(signalText) };
+  const ssidText = /^[ \t]*SSID[ \t]*:[ \t]*([^\r\n]*)/m.exec(text)?.[1].trim();
+  const signalText = /^[ \t]*(?:Signal|Sinal)[ \t]*:[ \t]*(\d+)%/m.exec(text)?.[1];
+  return { ssid: ssidText || null, signal: signalText === undefined ? null : Number(signalText) };
 }
 
 export function rates(prev: NetSample | null, cur: NetSample): { downBps: number; upBps: number } {

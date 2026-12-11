@@ -18,6 +18,11 @@ test('parseWlan le sinal em portugues', () => {
   assert.deepStrictEqual(parseWlan(text), { ssid: 'Casa', signal: 65 });
 });
 
+test('parseWlan com SSID vazia nao pega a linha seguinte', () => {
+  const text = ['    SSID                   :', '    BSSID                  : aa:bb:cc:dd:ee:ff', '    Signal                 : 40%'].join('\r\n');
+  assert.deepStrictEqual(parseWlan(text), { ssid: null, signal: 40 });
+});
+
 test('parseWlan sem dados retorna nulls', () => {
   assert.deepStrictEqual(parseWlan(''), { ssid: null, signal: null });
   assert.deepStrictEqual(parseWlan('    BSSID                  : aa:bb:cc:dd:ee:ff'), { ssid: null, signal: null });

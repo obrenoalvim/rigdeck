@@ -312,6 +312,7 @@ app.get('/api/media/cover', async (_request, reply) => {
     const key = `${np.title}|${np.artist ?? ''}`;
     if (!coverCache || coverCache.key !== key) {
       const cover = JSON.parse(await runPsScript('fast', 'get-media-cover.ps1', {}, 10000));
+      if (cover.error) return reply.code(500).send({ error: cover.error });
       coverCache = {
         key,
         mime: cover.mime ?? null,
