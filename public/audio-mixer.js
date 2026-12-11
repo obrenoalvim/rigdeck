@@ -678,7 +678,10 @@ async function paintGuide(container) {
         `Toque em ABRIR CONFIGURADOR, aceite o aviso do Windows no PC, marque ${name} na lista, clique em OK e reinicie se ele pedir.`,
         [
           makeButton('ABRIR CONFIGURADOR', 'btn-solid small', openApoConfigurator),
-          makeButton('VERIFICAR DE NOVO', 'btn-ghost small', () => paintGuide(container)),
+          makeButton('VERIFICAR DE NOVO', 'btn-ghost small', () => {
+            paintGuide(container);
+            refreshOutputViews();
+          }),
         ]
       )
     );
@@ -744,6 +747,10 @@ async function setDefaultDevice(id, flow, labelText, list) {
   } catch (e) {
     showToast(`Erro trocando ${labelText.toLowerCase()}: ${e.message}`, false);
   }
+  refreshOutputViews();
+}
+
+function refreshOutputViews() {
   refreshDevices();
   refreshEq();
 }
@@ -762,12 +769,12 @@ async function refreshDevices() {
   );
 }
 
-async function appOutputOf(pid) {
+function appOutputOf(pid) {
   const hit = appOutputCache.get(pid);
-  if (hit && Date.now() - hit.at < APP_OUTPUT_TTL) return hit.deviceId;
-  const { deviceId } = await api(`/audio/session/${pid}/output`);
-  appOutputCache.set(pid, { deviceId, at: Date.now() });
-  return deviceId;
+  if (hit && Date.now() - hit.at < APP_OUTPUT_TTL) return hit.promise;
+  const promise = api(`/audio/session/${pid}/output`).then((r) => r.deviceId);
+  appOutputCache.set(pid, { promise, at: Date.now() });
+  return promise;
 }
 
 async function paintAppOutput(pid, btn) {
@@ -787,7 +794,7 @@ async function setAppOutput(pid, btn, output) {
     showToast(`Erro trocando saída do app: ${e.message}`, false);
     return;
   }
-  appOutputCache.set(pid, { deviceId: output.id, at: Date.now() });
+  appOutputCache.set(pid, { promise: Promise.resolve(output.id), at: Date.now() });
   btn.textContent = output.id ? output.name : 'Padrão';
   if (!localStorage.getItem(APP_OUTPUT_TIP_KEY)) {
     localStorage.setItem(APP_OUTPUT_TIP_KEY, '1');

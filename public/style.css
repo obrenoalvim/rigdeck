@@ -2089,7 +2089,7 @@ body.tile-dragging #grid { scroll-snap-type: none; }
 #audio-devices { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
 .device-field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 200px; min-width: 0; }
 .device-field label { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); }
-.device-row { display: flex; align-items: center; gap: 8px; }
+.device-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .device-field select { flex: 1; min-width: 180px; }
 .eq-badge { flex-shrink: 0; padding: 4px 10px; border-radius: 999px; border: 1px solid transparent; font-family: var(--font-mono); font-size: 11px; white-space: nowrap; cursor: pointer; }
 .eq-badge.on { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: color-mix(in srgb, var(--ok) 14%, transparent); }
@@ -2099,9 +2099,9 @@ body.tile-dragging #grid { scroll-snap-type: none; }
 .app-output-btn:hover { color: var(--accent); border-color: var(--accent); }
 .app-output-btn:disabled { opacity: .5; cursor: default; }
 .output-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; width: 100%; font-size: 12px; color: var(--text-dim); }
-.output-choices { display: flex; flex-direction: column; gap: 8px; width: min(360px, 100%); }
+.output-choices { display: flex; flex-direction: column; gap: 8px; width: min(360px, 100%); min-height: 0; overflow-y: auto; }
 .output-choices button { min-height: 44px; text-align: left; }
-.guide-steps { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.guide-steps { display: flex; flex-direction: column; gap: 10px; width: 100%; min-height: 0; overflow-y: auto; }
 .guide-step { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; background: var(--panel); border: 1px solid rgb(255 255 255 / .08); border-radius: 10px; font-size: 13px; line-height: 1.5; }
 .guide-mark { flex-shrink: 0; }
 .guide-step p { margin: 2px 0 0; color: var(--text-dim); }
