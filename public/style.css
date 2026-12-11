@@ -2150,3 +2150,9 @@ body.tile-dragging #grid { scroll-snap-type: none; }
   #audio-devices { flex-wrap: nowrap; }
   #audio-devices select { min-width: 0; flex: 1; }
 }
+
+@media (max-height: 430px) {
+  .eq-panel { display: grid; grid-template-columns: auto 1fr; align-items: center; justify-items: center; column-gap: 10px; row-gap: 6px; }
+  .eq-panel > .eq-presets, .eq-panel > .eq-bands { grid-column: 1 / -1; }
+  .eq-panel > .eq-save { justify-self: start; }
+}
