@@ -188,7 +188,7 @@ async function refreshAudioState() {
         buildChannelStrip({
           color: CHANNEL_COLORS[(i + 2) % CHANNEL_COLORS.length],
           key: session.pid,
-          label: session.processName,
+          label: session.displayName || session.processName,
           icon: '🔊',
           iconPath: session.exePath ? `/api/icon?path=${encodeURIComponent(session.exePath)}` : null,
           volume: session.volume,
