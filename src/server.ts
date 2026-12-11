@@ -32,6 +32,7 @@ import {
 import { sendObsRequest } from './lib/obs.js';
 import { decideEqAction, normalizeProcessName, type EqAutoState, type EqRule } from './lib/eq-auto.js';
 import { runningPresetIds } from './lib/running.js';
+import { groupGames } from './lib/games.js';
 import type { Monitor, Preset, Program, Sound } from './types.js';
 
 process.on('uncaughtException', (err) => logError('uncaughtException', err.stack ?? err));
@@ -223,6 +224,26 @@ app.post('/api/programs/refresh', async (_request, reply) => {
     logError('POST /api/programs/refresh failed:', err.message);
     return reply.code(500).send({ error: err.message });
   }
+});
+
+app.get('/api/widgets/games', async (_request, reply) => {
+  try {
+    return { stores: groupGames(await getPrograms()) };
+  } catch (e) {
+    const err = e as Error;
+    logError('GET /api/widgets/games failed:', err.message);
+    return reply.code(500).send({ error: err.message });
+  }
+});
+
+app.post<{ Body: { target?: string } }>('/api/widgets/games/launch', async (request, reply) => {
+  const target = request.body.target;
+  const programs = await getPrograms();
+  if (!target || !programs.some((p) => p.category === 'game' && p.target === target)) {
+    return reply.code(400).send({ error: 'jogo desconhecido' });
+  }
+  launch(target);
+  return { ok: true };
 });
 
 app.get('/api/apps', async (_request, reply) => {

@@ -55,7 +55,7 @@ export interface Program {
   name: string;
   target: string;
   processName?: string;
-  source: 'App' | 'Steam' | 'Epic';
+  source: 'App' | 'Steam' | 'Epic' | 'GOG' | 'Ubisoft' | 'EA' | 'Battle.net';
   category?: 'game' | 'app';
 }
 

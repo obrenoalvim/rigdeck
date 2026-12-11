@@ -96,6 +96,7 @@ try {
         }
 
         $ignoredAppIds = @('228980')  # Steamworks Common Redistributables (ruido universal)
+        $steamToolNames = '^(Steamworks Common Redistributables|Proton.*|Steam Linux Runtime.*|SteamVR)$'
         foreach ($lib in $libraryPaths) {
             $appsDir = Join-Path $lib 'steamapps'
             if (Test-Path $appsDir) {
@@ -105,7 +106,7 @@ try {
                         $appid = if ($_.Name -match 'appmanifest_(\d+)\.acf') { $Matches[1] } else { $null }
                         $name = if ($acf -match '"name"\s+"([^"]+)"') { $Matches[1] } else { $null }
                         $installdir = if ($acf -match '"installdir"\s+"([^"]+)"') { $Matches[1] } else { $null }
-                        if ($appid -and $name -and ($ignoredAppIds -notcontains $appid)) {
+                        if ($appid -and $name -and ($ignoredAppIds -notcontains $appid) -and $name -notmatch $steamToolNames) {
                             $results.Add([PSCustomObject]@{
                                 name        = $name
                                 target      = "steam://rungameid/$appid"
@@ -120,6 +121,52 @@ try {
         }
     }
 } catch {}
+
+$gogGames = 'HKLM:\SOFTWARE\WOW6432Node\GOG.com\Games'
+if (Test-Path $gogGames) {
+    Get-ChildItem -Path $gogGames -ErrorAction SilentlyContinue | ForEach-Object {
+        try {
+            $g = Get-ItemProperty $_.PSPath
+            if ($g.gameName -and $g.exe -and (Test-Path $g.exe)) {
+                $results.Add([PSCustomObject]@{ name = $g.gameName; target = $g.exe; source = 'GOG'; category = 'game' })
+            }
+        } catch {}
+    }
+}
+
+$ubisoftInstalls = 'HKLM:\SOFTWARE\WOW6432Node\Ubisoft\Launcher\Installs'
+if (Test-Path $ubisoftInstalls) {
+    Get-ChildItem -Path $ubisoftInstalls -ErrorAction SilentlyContinue | ForEach-Object {
+        try {
+            $u = Get-ItemProperty $_.PSPath
+            if ($u.InstallDir) {
+                $folder = ($u.InstallDir.TrimEnd('\', '/') -split '[\\/]')[-1]
+                $results.Add([PSCustomObject]@{ name = $folder; target = "uplay://launch/$($_.PSChildName)/0"; source = 'Ubisoft'; category = 'game' })
+            }
+        } catch {}
+    }
+}
+
+$uninstallKeys = @(
+    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
+    'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
+)
+foreach ($key in $uninstallKeys) {
+    if (Test-Path $key) {
+        Get-ChildItem -Path $key -ErrorAction SilentlyContinue | ForEach-Object {
+            try {
+                $p = Get-ItemProperty $_.PSPath
+                $source = if ($p.Publisher -match 'Electronic Arts') { 'EA' } elseif ($p.Publisher -match 'Blizzard Entertainment') { 'Battle.net' } else { $null }
+                if ($source -and $p.DisplayName -and $p.DisplayIcon -and $p.DisplayName -notmatch '^(EA app|EA|Battle\.net)$') {
+                    $exe = ($p.DisplayIcon -replace '"', '') -replace ',\d+$', ''
+                    if ($exe -match '\.exe$' -and (Test-Path $exe)) {
+                        $results.Add([PSCustomObject]@{ name = $p.DisplayName; target = $exe; source = $source; category = 'game' })
+                    }
+                }
+            } catch {}
+        }
+    }
+}
 
 # Dedup por nome (case-insensitive), prioridade: Epic/Steam antes do Menu Iniciar
 $seen = @{}
