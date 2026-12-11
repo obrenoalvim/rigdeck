@@ -4,6 +4,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { callPsWorker } from './ps-worker.js';
+import { describeExes, pickDisplayName, prettifyProcessName } from './friendly-names.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS_DIR = path.join(__dirname, '..', '..', 'scripts');
@@ -35,6 +36,7 @@ const VOICE_EFFECTS: Record<string, number> = {
 export interface AudioSession {
   pid: number;
   processName: string;
+  displayName: string;
   exePath: string | null;
   volume: number;
   muted: boolean;
@@ -56,6 +58,7 @@ export function parseAudioStateOutput(json: string): AudioState {
     sessions: (data.sessions || []).map((s: any) => ({
       pid: s.pid,
       processName: s.processName,
+      displayName: prettifyProcessName(s.processName),
       exePath: s.exePath || null,
       volume: s.volume,
       muted: !!s.muted,
@@ -64,7 +67,13 @@ export function parseAudioStateOutput(json: string): AudioState {
 }
 
 export async function getAudioState(): Promise<AudioState> {
-  return parseAudioStateOutput(await callPsWorker('fast', { op: 'state' }));
+  const state = parseAudioStateOutput(await callPsWorker('fast', { op: 'state' }));
+  const paths = state.sessions.map((s) => s.exePath).filter((p): p is string => p !== null);
+  const descriptions = await describeExes(paths);
+  for (const s of state.sessions) {
+    s.displayName = pickDisplayName(s.exePath ? descriptions.get(s.exePath) : null, s.processName);
+  }
+  return state;
 }
 
 export interface SetVolumeParams {

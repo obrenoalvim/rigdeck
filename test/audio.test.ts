@@ -9,7 +9,7 @@ test('normaliza master, mic e sessoes', () => {
   assert.deepStrictEqual(out, {
     master: { volume: 48, muted: false },
     mic: { available: true, volume: 70, muted: false },
-    sessions: [{ pid: 123, processName: 'Brave', exePath: 'C:\\brave.exe', volume: 60, muted: false }],
+    sessions: [{ pid: 123, processName: 'Brave', displayName: 'Brave', exePath: 'C:\\brave.exe', volume: 60, muted: false }],
   });
 });
 

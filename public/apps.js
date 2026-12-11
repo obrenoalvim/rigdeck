@@ -45,9 +45,9 @@ async function closeApp(app, btns) {
     try {
       await api(`/apps/${app.pid}/close`, { method: 'POST' });
       ok = true;
-      showToast(`Pedi pra fechar ${app.processName}.`);
+      showToast(`Pedi pra fechar ${app.displayName || app.processName}.`);
     } catch (e) {
-      showToast(`Erro fechando ${app.processName}: ${e.message}`, false);
+      showToast(`Erro fechando ${app.displayName || app.processName}: ${e.message}`, false);
     }
   });
   setTimeout(() => {
@@ -60,7 +60,7 @@ async function forceApp(app, btns) {
   await withButtons(btns, async () => {
     try {
       const res = await api(`/apps/${app.pid}/kill`, { method: 'POST' });
-      if (res.ok) showToast(`${app.processName} encerrado.`);
+      if (res.ok) showToast(`${app.displayName || app.processName} encerrado.`);
       else showToast(res.error ?? 'Não foi possível encerrar.', false);
     } catch (e) {
       showToast(e.message, false);
@@ -78,7 +78,7 @@ function buildRow(app) {
   info.className = 'app-info';
   const name = document.createElement('span');
   name.className = 'app-name';
-  name.textContent = app.processName;
+  name.textContent = app.displayName || app.processName;
   const title = document.createElement('span');
   title.className = 'app-title';
   title.textContent = app.titles[0] ?? '';

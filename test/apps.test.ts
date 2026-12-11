@@ -46,7 +46,7 @@ test('ordena por processName sem diferenciar maiusculas', () => {
 });
 
 test('canKill bloqueia explorer e selfPid, libera Spotify', () => {
-  const app = (processName: string, pid: number) => ({ pid, processName, exePath: null, titles: [], hwnds: [] });
+  const app = (processName: string, pid: number) => ({ pid, processName, displayName: processName, exePath: null, titles: [], hwnds: [] });
   assert.strictEqual(canKill(app('explorer', 10), 1), false);
   assert.strictEqual(canKill(app('Spotify', 1), 1), false);
   assert.strictEqual(canKill(app('Spotify', 10), 1), true);
