@@ -2117,3 +2117,34 @@ body.tile-dragging #grid { scroll-snap-type: none; }
   #audio-devices .eq-badge { font-size: 10px; padding: 2px 8px; }
   .channel-strip .app-output-btn { font-size: 10px; padding: 1px 6px; min-height: 0; line-height: 1.4; }
 }
+
+@media (max-height: 760px) and (min-height: 431px) {
+  #audio-mixer { padding: 8px; }
+  #audio-mixer .editor-inner { padding: 12px 14px; }
+  .channel-strip { --fader-h: 150px; }
+  .channel-strip .fader-row, .channel-strip .fader-wrap, .channel-strip .audio-meter { height: 150px; }
+  .channel-strip .audio-slider.vertical { width: 150px; }
+}
+
+@media (max-height: 430px) {
+  #audio-mixer { padding: 0; align-items: stretch; }
+  #audio-mixer .editor-inner { border-radius: 0; min-height: 100dvh; }
+}
+
+@media (max-width: 480px), (max-height: 430px) {
+  .eq-presets {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+    mask-image: linear-gradient(to right, transparent, black 12px, black calc(100% - 24px), transparent);
+    -webkit-mask-image: linear-gradient(to right, transparent, black 12px, black calc(100% - 24px), transparent);
+  }
+  .eq-presets > * { flex: 0 0 auto; }
+}
+
+@media (min-width: 700px) {
+  #audio-devices { flex-wrap: nowrap; }
+  #audio-devices select { min-width: 0; flex: 1; }
+}
