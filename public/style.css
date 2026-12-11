@@ -1965,6 +1965,7 @@ body.tile-dragging #grid { scroll-snap-type: none; }
   .games-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
 }
 
+.widget-col { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .widget-mic.on .widget-sub { color: var(--ok); }
 .widget-mic.off .widget-sub { color: var(--fail); }
 

@@ -31,6 +31,8 @@ function tileFaces(type) {
 }
 
 let micNow = null;
+let micToggles = 0;
+let micPending = 0;
 
 function paintMicFace(face, mic) {
   const { value, sub } = faceParts(face);
@@ -49,14 +51,18 @@ function paintAllMic() {
 async function toggleMic() {
   const prev = micNow;
   if (!prev?.available) return;
+  micToggles++;
+  micPending++;
   micNow = { ...prev, muted: !prev.muted };
   paintAllMic();
   try {
     await api('/audio/mic', { method: 'POST', body: JSON.stringify({ muted: micNow.muted }) });
   } catch (e) {
-    micNow = prev;
+    if (micPending === 1) micNow = prev;
     paintAllMic();
     showToast(`Erro no microfone: ${e.message}`, false);
+  } finally {
+    micPending--;
   }
 }
 
@@ -69,13 +75,13 @@ registerWidget({
   poll: {
     ms: 1500,
     fetch: async () => {
-      const data = await api('/audio');
-      micNow = data.mic;
-      return data.mic;
+      const started = micToggles;
+      const { mic } = await api('/audio');
+      if (!micPending && started === micToggles) micNow = mic;
+      return micNow;
     },
   },
-  renderTile: (face, data) => {
-    if (data) micNow = data;
+  renderTile: (face) => {
     if (micNow) paintMicFace(face, micNow);
   },
   onTap: toggleMic,
@@ -100,7 +106,9 @@ function askCity() {
   };
   ok.onclick = submit;
   input.onkeydown = (e) => {
-    if (e.key === 'Enter') submit();
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    submit();
   };
   modal.body.append(input);
   modal.footer.append(cancel, ok);
@@ -148,6 +156,7 @@ function isDayAt(time) {
 }
 
 function openWeatherPanel(host, preset) {
+  host.classList.add('widget-col');
   const city = preset.widget?.options?.city ?? '';
   const current = el('div', 'widget-big');
   const strip = el('div', 'weather-hours');
@@ -213,6 +222,7 @@ function paintNetwork(face, net) {
 }
 
 function openNetworkPanel(host) {
+  host.classList.add('widget-col');
   const down = el('div', 'widget-big');
   const up = el('div', 'widget-big');
   const wifi = el('div', 'widget-sub');
@@ -272,6 +282,7 @@ function paintMusic(face, np) {
 }
 
 function openMusicPanel(host) {
+  host.classList.add('widget-col');
   const cover = coverImg('music-cover');
   const title = el('div', 'music-panel-title');
   const artist = el('div', 'widget-sub');
