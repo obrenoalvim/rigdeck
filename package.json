@@ -8,7 +8,7 @@
     "dev": "tsx watch src/server.ts",
     "start": "node dist/server.js",
     "build": "tsc -p tsconfig.json",
-    "test": "node --import tsx --test test/server.test.ts test/executor.test.ts test/monitors.test.ts test/programs.test.ts test/presets-store.test.ts test/stats.test.ts test/fs-scan.test.ts test/keybind.test.ts test/icon-fetch.test.ts test/obs.test.ts test/audio.test.ts test/icons.test.ts test/picker.test.ts test/screens.test.ts test/volume-sender.test.ts test/eq-auto.test.ts test/apps.test.ts test/friendly-names.test.ts test/running.test.ts test/games.test.ts test/time-core.test.ts test/widget-data.test.ts",
+    "test": "node --import tsx --test test/server.test.ts test/executor.test.ts test/monitors.test.ts test/programs.test.ts test/presets-store.test.ts test/stats.test.ts test/fs-scan.test.ts test/keybind.test.ts test/icon-fetch.test.ts test/obs.test.ts test/audio.test.ts test/icons.test.ts test/picker.test.ts test/screens.test.ts test/volume-sender.test.ts test/eq-auto.test.ts test/apps.test.ts test/friendly-names.test.ts test/running.test.ts test/games.test.ts test/time-core.test.ts test/widget-data.test.ts test/weather-codes.test.ts test/cs2.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [
