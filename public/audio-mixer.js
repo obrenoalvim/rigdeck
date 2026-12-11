@@ -93,7 +93,15 @@ function buildChannelStrip({ key, label, icon, iconPath, volume, muted, onVolume
   labelEl.textContent = label;
   labelEl.title = label;
   strip.appendChild(labelEl);
-  if (outputPid) strip.appendChild(buildAppOutputButton(outputPid, label));
+  if (outputPid) {
+    strip.appendChild(buildAppOutputButton(outputPid, label));
+  } else {
+    const slot = document.createElement('span');
+    slot.className = 'app-output-btn app-output-slot';
+    slot.textContent = 'Padrão';
+    slot.setAttribute('aria-hidden', 'true');
+    strip.appendChild(slot);
+  }
 
   const valEl = document.createElement('span');
   valEl.className = 'channel-val';
