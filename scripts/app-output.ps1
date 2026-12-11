@@ -36,6 +36,10 @@ namespace RigdeckAppOutput {
         [PreserveSig] int ClearAllPersistedApplicationDefaultEndpoints();
     }
 
+    [Guid("2a59116d-6c4f-45e0-a74f-707e3fef9258"), InterfaceType(ComInterfaceType.InterfaceIsIInspectable)]
+    internal interface IAudioPolicyConfigFactoryLegacy : IAudioPolicyConfigFactory {
+    }
+
     public static class Native {
         const string ClassName = "Windows.Media.Internal.AudioPolicyConfig";
         const int NotFound = unchecked((int)0x80070490);
@@ -52,11 +56,11 @@ namespace RigdeckAppOutput {
         static IAudioPolicyConfigFactory Factory() {
             IntPtr name;
             Marshal.ThrowExceptionForHR(WindowsCreateString(ClassName, ClassName.Length, out name));
-            foreach (string iid in new[] { "ab3d4648-e242-459f-b02f-541c70306324", "2a59116d-6c4f-45e0-a74f-707e3fef9258" }) {
-                Guid guid = new Guid(iid);
-                object factory;
-                if (RoGetActivationFactory(name, ref guid, out factory) == 0) return (IAudioPolicyConfigFactory)factory;
-            }
+            Guid primary = new Guid("ab3d4648-e242-459f-b02f-541c70306324");
+            object factory;
+            if (RoGetActivationFactory(name, ref primary, out factory) == 0) return (IAudioPolicyConfigFactory)factory;
+            Guid legacy = new Guid("2a59116d-6c4f-45e0-a74f-707e3fef9258");
+            if (RoGetActivationFactory(name, ref legacy, out factory) == 0) return (IAudioPolicyConfigFactoryLegacy)factory;
             throw new InvalidOperationException("AudioPolicyConfig indisponivel");
         }
 
