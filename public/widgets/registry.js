@@ -92,6 +92,7 @@ export function buildWidgetTile(preset, i) {
     let timer = null;
     let origin = null;
     let swallow = null;
+    let pointerType = null;
     const cancel = () => clearTimeout(timer);
     const release = () => {
       cancel();
@@ -104,7 +105,13 @@ export function buildWidgetTile(preset, i) {
       e.stopImmediatePropagation();
       e.preventDefault();
     };
+    btn.oncontextmenu = (e) => {
+      if (pointerType === 'mouse') return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
     btn.onpointerdown = (e) => {
+      pointerType = e.pointerType;
       if (e.button !== 0) return;
       origin = { x: e.clientX, y: e.clientY };
       cancel();
