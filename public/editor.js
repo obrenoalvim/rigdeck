@@ -706,12 +706,26 @@ importFile.onchange = async () => {
   }
 };
 
-document.getElementById('pick-fs-path').onclick = async () => {
-  const dir = await browseDisk({ mode: 'folder', start: itemFsPathInput.value.trim() || null });
+let clientIsLocal = null;
+
+async function chooseFolder(start) {
+  try {
+    if (clientIsLocal === null) clientIsLocal = (await api('/client')).local;
+    if (clientIsLocal) return (await api('/fs/pick-folder', { method: 'POST', body: JSON.stringify({ start }) })).path;
+  } catch {
+  }
+  return browseDisk({ mode: 'folder', start });
+}
+
+async function pickFsPath() {
+  const dir = await chooseFolder(itemFsPathInput.value.trim() || null);
   if (!dir) return;
   itemFsPathInput.value = dir;
   if (!nameInput.value.trim()) nameInput.value = folderName(dir);
-};
+}
+
+itemFsPathInput.onclick = pickFsPath;
+document.getElementById('pick-fs-path').onclick = pickFsPath;
 
 function folderName(dir) {
   const parts = dir.split(/[\/]/).filter(Boolean);
@@ -747,7 +761,7 @@ export async function addProgramsFlow() {
 }
 
 export async function addFsFolderFlow() {
-  const dir = await browseDisk({ mode: 'folder' });
+  const dir = await chooseFolder(null);
   if (!dir) return;
   await createMany([{ name: folderName(dir), kind: 'fs-folder', path: dir, steps: [] }]);
 }

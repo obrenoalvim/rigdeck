@@ -195,6 +195,16 @@ export async function pickPrograms({ multi }) {
 
 const LAST_DIR_KEY = 'rigdeck-last-browse-dir';
 const FILE_EXT = /\.(exe|lnk|bat|cmd|url)$/i;
+const DRIVE_ROOT = /^[A-Za-z]:\\$/;
+const QUICK_ICONS = {
+  'Área de Trabalho': '🖥️',
+  Documentos: '📄',
+  Downloads: '⬇️',
+  Imagens: '🖼️',
+  Vídeos: '🎬',
+  Música: '🎵',
+  Usuário: '👤',
+};
 
 export function parentOf(p) {
   const trimmed = p.replace(/[\\/]+$/, '');
@@ -203,21 +213,37 @@ export function parentOf(p) {
   return idx <= 2 && /^[A-Za-z]:$/.test(trimmed.slice(0, idx)) ? trimmed.slice(0, idx) + '\\' : trimmed.slice(0, idx) || null;
 }
 
+function crumbsOf(dir) {
+  const parts = dir.split(/[\\/]/).filter(Boolean);
+  return parts.map((name, i) => ({ name, path: i === 0 ? name + '\\' : parts.slice(0, i + 1).join('\\') }));
+}
+
+function containingRoot(dir, roots) {
+  const d = dir.toLowerCase();
+  let best = null;
+  for (const r of roots) {
+    const base = r.path.replace(/[\\/]+$/, '').toLowerCase();
+    if ((d === base || d.startsWith(base + '\\')) && (!best || r.path.length > best.path.length)) best = r;
+  }
+  return best;
+}
+
 export async function browseDisk({ mode, start }) {
   const isFolder = mode === 'folder';
   const modal = openModal(
     isFolder ? 'Escolher pasta do disco' : 'Procurar programa no disco',
-    isFolder ? 'Entre na pasta e confirme.' : 'Clique num .exe ou atalho para escolher.'
+    isFolder ? 'Navegue até a pasta e toque em Escolher.' : 'Clique num .exe ou atalho para escolher.'
   );
-  const bar = el('div', 'picker-pathbar');
   const upBtn = el('button', 'btn-ghost small', '↑');
   upBtn.title = 'Pasta acima';
   upBtn.setAttribute('aria-label', 'Pasta acima');
-  const pathInput = el('input', 'picker-path');
-  pathInput.placeholder = 'Cole ou digite um caminho e aperte Enter';
-  bar.append(upBtn, pathInput);
-  const list = el('div', 'picker-list');
-  modal.body.append(bar, list);
+  const crumbs = el('nav', 'picker-crumbs');
+  crumbs.setAttribute('aria-label', 'Caminho');
+  const bar = el('div', 'picker-pathbar');
+  bar.append(upBtn, crumbs);
+  const quick = el('div', 'picker-quick');
+  const list = el('div', 'picker-list picker-browse');
+  modal.body.append(bar, quick, list);
 
   const useBtn = el('button', 'btn-solid', 'ESCOLHER ESTA PASTA');
   const cancelBtn = el('button', 'btn-ghost', 'CANCELAR');
@@ -226,19 +252,54 @@ export async function browseDisk({ mode, start }) {
   cancelBtn.onclick = () => modal.finish(null);
 
   let current = null;
+  let roots = null;
+
+  function renderCrumbs() {
+    crumbs.innerHTML = '';
+    const addCrumb = (label, dir, isLast) => {
+      const btn = el('button', 'picker-crumb', label);
+      btn.type = 'button';
+      if (isLast) btn.setAttribute('aria-current', 'page');
+      btn.onclick = () => go(dir);
+      crumbs.append(btn);
+    };
+    addCrumb('Este PC', null, !current);
+    const parts = current ? crumbsOf(current) : [];
+    parts.forEach((part, i) => {
+      const sep = el('span', 'picker-sep', '›');
+      sep.setAttribute('aria-hidden', 'true');
+      crumbs.append(sep);
+      addCrumb(part.name, part.path, i === parts.length - 1);
+    });
+  }
+
+  function renderQuick() {
+    quick.innerHTML = '';
+    const active = current ? containingRoot(current, roots) : null;
+    for (const r of roots) {
+      const isDrive = DRIVE_ROOT.test(r.path);
+      const btn = el('button', 'picker-quick-item' + (r === active ? ' active' : ''));
+      btn.type = 'button';
+      if (r === active) btn.setAttribute('aria-current', 'true');
+      const icon = el('span', 'picker-quick-icon', isDrive ? '💽' : QUICK_ICONS[r.name] ?? '📁');
+      icon.setAttribute('aria-hidden', 'true');
+      btn.append(icon, el('span', null, isDrive ? r.name.slice(0, 2) : r.name));
+      btn.onclick = () => go(r.path);
+      quick.append(btn);
+    }
+  }
 
   async function go(dir) {
     let entries;
     try {
-      const res = dir ? await api(`/fs/list?path=${encodeURIComponent(dir)}`) : await api('/fs/roots');
-      entries = res.entries;
+      if (!roots) roots = (await api('/fs/roots')).entries;
+      entries = dir ? (await api(`/fs/list?path=${encodeURIComponent(dir)}`)).entries : roots;
     } catch {
       list.innerHTML = '';
       list.append(el('div', 'picker-empty', 'Pasta não encontrada ou sem acesso.'));
       return;
     }
     current = dir;
-    pathInput.value = dir || '';
     upBtn.disabled = !dir;
     useBtn.disabled = !dir;
     if (dir) {
@@ -247,6 +308,8 @@ export async function browseDisk({ mode, start }) {
       } catch {
       }
     }
+    renderCrumbs();
+    renderQuick();
     list.innerHTML = '';
     const shown = entries.filter((e) => e.isDir || (!isFolder && FILE_EXT.test(e.name)));
     if (!shown.length) list.append(el('div', 'picker-empty', isFolder ? 'Sem subpastas aqui.' : 'Nenhuma pasta ou programa aqui.'));
@@ -266,9 +329,6 @@ export async function browseDisk({ mode, start }) {
 
   upBtn.onclick = () => go(current ? parentOf(current) : null);
   useBtn.onclick = () => current && modal.finish(current);
-  pathInput.onkeydown = (e) => {
-    if (e.key === 'Enter') go(pathInput.value.trim() || null);
-  };
 
   let first = start || null;
   if (!first) {
