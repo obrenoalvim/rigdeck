@@ -1,7 +1,7 @@
 import { api } from './api.js';
 import { state } from './state.js';
 import { showToast } from './toast.js';
-import { renderGrid } from './grid.js';
+import { renderGrid, pollRunning } from './grid.js';
 import { renderPresetList, renderProgramsList, renderObsScenesList, newForm } from './editor.js';
 import { pingStatus, checkVersion, pollStats } from './status.js';
 import { wireMediaBar } from './media-bar.js';
@@ -41,6 +41,7 @@ const polls = [
   [checkVersion, 10000],
   [pollActiveWindow, 4000],
   [pollNowPlaying, 6000],
+  [pollRunning, 4000],
 ];
 let pollTimers = [];
 function setPolling(on) {

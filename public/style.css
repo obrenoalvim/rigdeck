@@ -1911,3 +1911,6 @@ body.tile-dragging #grid { scroll-snap-type: none; }
   --accent: #b7b0ff; --accent-soft: color-mix(in srgb, #b7b0ff 16%, transparent); --accent-strong: #8d84ff;
   --bg-glow-a: rgba(74, 67, 201, 0.30); --bg-glow-b: rgba(47, 137, 199, 0.25);
 }
+
+.tile.running { border-color: color-mix(in srgb, var(--ok) 55%, var(--edge)); }
+.tile.running::after { content: ''; position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }

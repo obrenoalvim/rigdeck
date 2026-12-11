@@ -31,6 +31,7 @@ import {
 } from './lib/audio.js';
 import { sendObsRequest } from './lib/obs.js';
 import { decideEqAction, normalizeProcessName, type EqAutoState, type EqRule } from './lib/eq-auto.js';
+import { runningPresetIds } from './lib/running.js';
 import type { Monitor, Preset, Program, Sound } from './types.js';
 
 process.on('uncaughtException', (err) => logError('uncaughtException', err.stack ?? err));
@@ -116,6 +117,18 @@ await app.register(fastifyStatic, { root: path.join(PROJECT_ROOT, 'public') });
 app.get('/api/version', async () => ({ version: SERVER_VERSION }));
 
 app.get('/api/presets', async () => store.list());
+
+app.get('/api/presets/running', async (_request, reply) => {
+  try {
+    const names: string[] = JSON.parse(await runPsScript('fast', 'get-process-names.ps1'));
+    const running = new Set(names.map((n) => n.toLowerCase()));
+    return { ids: runningPresetIds(store.list(), running) };
+  } catch (e) {
+    const err = e as Error;
+    logError('GET /api/presets/running failed:', err.message);
+    return reply.code(500).send({ error: err.message });
+  }
+});
 
 function fsFolderPathError(body: Partial<Preset>): string | null {
   if (body.kind !== 'fs-folder') return null;
