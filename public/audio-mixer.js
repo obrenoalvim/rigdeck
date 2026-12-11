@@ -753,9 +753,13 @@ function deviceField(labelText, list, flow, extras = []) {
   field.className = 'device-field';
   const label = document.createElement('label');
   label.htmlFor = id;
-  label.textContent = labelText;
+  const labelSpan = document.createElement('span');
+  labelSpan.className = 'device-label';
+  labelSpan.textContent = labelText;
+  label.append(labelSpan);
   const select = document.createElement('select');
   select.id = id;
+  select.setAttribute('aria-label', labelText);
   list.forEach((d) => select.append(new Option(d.name, d.id, d.default, d.default)));
   select.onchange = () => setDefaultDevice(select.value, flow, labelText, list);
   const row = document.createElement('div');
