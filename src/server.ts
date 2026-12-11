@@ -1,6 +1,6 @@
 import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -29,6 +29,7 @@ import {
   getVoiceState,
   setVoiceEffect,
 } from './lib/audio.js';
+import { listDevices, setDefaultDevice } from './lib/audio-devices.js';
 import { sendObsRequest } from './lib/obs.js';
 import { decideEqAction, normalizeProcessName, type EqAutoState, type EqRule } from './lib/eq-auto.js';
 import { runningPresetIds } from './lib/running.js';
@@ -593,6 +594,39 @@ app.post<{ Body: { process?: unknown; presetName?: unknown; bands?: unknown } }>
 
 app.delete<{ Params: { id: string } }>('/api/audio/eq/rules/:id', async (request) => {
   eqRulesStore.remove(request.params.id);
+  return { ok: true };
+});
+
+const APO_DEVICE_SELECTOR = 'C:\\Program Files\\EqualizerAPO\\DeviceSelector.exe';
+
+app.get('/api/audio/devices', async (_request, reply) => {
+  try {
+    return await listDevices();
+  } catch (e) {
+    const err = e as Error;
+    logError('GET /api/audio/devices failed:', err.message);
+    return reply.code(500).send({ error: err.message });
+  }
+});
+
+app.post<{ Body: { id?: unknown; flow?: unknown } }>('/api/audio/devices/default', async (request, reply) => {
+  const { id, flow } = request.body;
+  if (flow !== 'render' && flow !== 'capture') return reply.code(400).send({ error: 'flow invalido' });
+  if (typeof id !== 'string') return reply.code(400).send({ error: 'dispositivo desconhecido' });
+  try {
+    await setDefaultDevice(id, flow);
+    return { ok: true };
+  } catch (e) {
+    const err = e as Error;
+    if (err.message === 'dispositivo desconhecido') return reply.code(400).send({ error: err.message });
+    logError('POST /api/audio/devices/default failed:', err.message);
+    return reply.code(500).send({ error: err.message });
+  }
+});
+
+app.post('/api/audio/apo/open', async (_request, reply) => {
+  if (!fs.existsSync(APO_DEVICE_SELECTOR)) return reply.code(404).send({ error: 'Equalizer APO nao instalado' });
+  spawn(APO_DEVICE_SELECTOR, { detached: true, stdio: 'ignore' }).unref();
   return { ok: true };
 });
 
