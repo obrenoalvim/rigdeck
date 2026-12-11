@@ -139,7 +139,9 @@ function openStopwatchPanel(host, preset) {
 
   renderLaps(stopwatchState(preset.id).laps);
   show();
-  const timer = setInterval(show, PANEL_MS);
+  const timer = setInterval(() => {
+    if (!document.hidden) show();
+  }, PANEL_MS);
   return () => clearInterval(timer);
 }
 
@@ -236,7 +238,9 @@ function openTimerPanel(host, preset) {
   };
 
   show();
-  const timer = setInterval(show, PANEL_MS);
+  const timer = setInterval(() => {
+    if (!document.hidden) show();
+  }, PANEL_MS);
   return () => clearInterval(timer);
 }
 
@@ -304,7 +308,9 @@ function openPomodoroPanel(host, preset) {
   };
 
   show();
-  const timer = setInterval(show, PANEL_MS);
+  const timer = setInterval(() => {
+    if (!document.hidden) show();
+  }, PANEL_MS);
   return () => clearInterval(timer);
 }
 

@@ -172,4 +172,5 @@ export function openWidgetGallery(onPick) {
   cancel.textContent = 'CANCELAR';
   cancel.onclick = () => modal.finish(null);
   modal.footer.append(cancel);
+  modal.body.querySelector('.widget-gallery-item')?.focus();
 }

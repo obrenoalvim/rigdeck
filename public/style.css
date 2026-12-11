@@ -1937,6 +1937,7 @@ body.tile-dragging #grid { scroll-snap-type: none; }
 .widget-laps { list-style: none; margin: 0; padding: 0 0 12px; width: min(360px, 100%); max-height: 180px; overflow-y: auto; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--text-dim); mask-image: linear-gradient(to bottom, transparent, #000 16px, #000 calc(100% - 24px), transparent); }
 .widget-laps li { padding: 6px 0; border-bottom: 1px solid rgb(255 255 255 / .08); }
 
+.widget-gallery { overflow-y: auto; min-height: 0; mask-image: linear-gradient(to bottom, transparent, #000 16px, #000 calc(100% - 24px), transparent); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 16px, #000 calc(100% - 24px), transparent); }
 .widget-gallery h4 { margin: 14px 0 2px; font-family: var(--font-display); font-size: 12px; letter-spacing: .08em; color: var(--text-dim); text-transform: uppercase; }
 .widget-gallery-item { width: 100%; min-height: 56px; border: 1px solid rgb(255 255 255 / .08); border-radius: 10px; background: var(--panel); color: var(--text); font-family: var(--font-mono); text-align: left; cursor: pointer; }
 .widget-gallery-item:hover, .widget-gallery-item:focus-visible { border-color: var(--accent); background: var(--accent-soft); outline: none; }
