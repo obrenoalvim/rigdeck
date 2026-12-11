@@ -3,6 +3,7 @@ import { state, STAT_KEYS, saveVisibleStats } from './state.js';
 import { showToast, showActionToast } from './toast.js';
 import { refreshStatsDisplay, hasClaudeData } from './status.js';
 import { pickPrograms, browseDisk, iconSrcFor, matchesQuery } from './picker.js';
+import { openWidgetGallery } from './widgets/registry.js';
 
 const programsList = document.getElementById('programs-list');
 const obsScenesList = document.getElementById('obs-scenes-list');
@@ -22,6 +23,7 @@ const itemTriggerPicker = itemTriggerProcessInput.closest('.trigger-picker');
 const itemTriggerSuggestions = document.getElementById('item-trigger-suggestions');
 const itemTriggerChips = document.getElementById('item-trigger-chips');
 let triggerChips = [];
+let editingWidget = null;
 
 function refresh() {
   document.dispatchEvent(new CustomEvent('deck:refresh'));
@@ -377,7 +379,8 @@ itemTriggerProcessInput.addEventListener('keydown', (e) => {
 });
 
 function applyItemType() {
-  const kind = itemTypeSelect.value;
+  const kind = editingWidget ? 'widget' : itemTypeSelect.value;
+  itemTypeSelect.style.display = editingWidget ? 'none' : '';
   stepsEl.style.display = kind === 'launcher' ? '' : 'none';
   document.getElementById('add-step').style.display = kind === 'launcher' ? '' : 'none';
   fsPathRow.style.display = kind === 'fs-folder' ? '' : 'none';
@@ -386,6 +389,7 @@ function applyItemType() {
 
 export function loadIntoForm(preset) {
   state.editingId = preset.id;
+  editingWidget = preset.kind === 'widget' ? preset : null;
   formTitle.textContent = `Editando: ${preset.name}`;
   nameInput.value = preset.name;
   iconInput.value = preset.icon || '';
@@ -412,6 +416,7 @@ export function loadIntoForm(preset) {
 
 export function newForm() {
   state.editingId = null;
+  editingWidget = null;
   formTitle.textContent = 'Novo preset';
   nameInput.value = '';
   iconInput.value = '';
@@ -749,6 +754,7 @@ export async function addFsFolderFlow() {
 
 document.getElementById('add-programs').onclick = addProgramsFlow;
 document.getElementById('add-fs-folder').onclick = addFsFolderFlow;
+document.getElementById('add-widget').onclick = () => openWidgetGallery((draft) => createMany([draft]));
 
 export function openEditorFor(preset) {
   editor.classList.add('open');
@@ -772,7 +778,7 @@ document.getElementById('save-preset').onclick = async () => {
     showToast('Dá um nome pro preset antes de salvar.', false);
     return;
   }
-  const kind = itemTypeSelect.value;
+  const kind = editingWidget ? 'widget' : itemTypeSelect.value;
   if (kind === 'fs-folder' && !itemFsPathInput.value.trim()) {
     showToast('Preenche o caminho da pasta do disco.', false);
     return;
@@ -785,6 +791,7 @@ document.getElementById('save-preset').onclick = async () => {
     steps: kind === 'launcher' ? state.steps : [],
   };
   if (kind === 'fs-folder') data.path = itemFsPathInput.value.trim();
+  if (kind === 'widget') data.widget = editingWidget.widget;
   if (kind === 'folder') {
     data.triggerProcess = triggerChips.map((c) => c.processName).join(',') || null;
   }
