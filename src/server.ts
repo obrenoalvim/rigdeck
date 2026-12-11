@@ -600,7 +600,21 @@ app.post<{ Params: { id: string } }>('/api/sounds/:id/play', async (request, rep
   }
 });
 
+const LOCAL_IPS = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
+
+app.get('/api/client', async (request) => ({ local: LOCAL_IPS.includes(request.ip) }));
+
 app.get('/api/fs/roots', async () => ({ entries: listRoots() }));
+
+app.post<{ Body: { start?: string } }>('/api/fs/pick-folder', async (request, reply) => {
+  if (!LOCAL_IPS.includes(request.ip)) return reply.code(403).send({ error: 'so no proprio PC' });
+  const start = request.body.start;
+  try {
+    return JSON.parse(await runPsScript('launch', 'pick-folder.ps1', start ? { Start: start } : {}, 300000));
+  } catch (e) {
+    return reply.code(500).send({ error: (e as Error).message });
+  }
+});
 
 app.get<{ Querystring: { path?: string } }>('/api/fs/list', async (request, reply) => {
   const target = request.query.path;

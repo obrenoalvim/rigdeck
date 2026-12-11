@@ -23,6 +23,9 @@ export function listRoots(): FsEntry[] {
     { name: 'Área de Trabalho', path: path.join(home, 'Desktop') },
     { name: 'Documentos', path: path.join(home, 'Documents') },
     { name: 'Downloads', path: path.join(home, 'Downloads') },
+    { name: 'Imagens', path: path.join(home, 'Pictures') },
+    { name: 'Vídeos', path: path.join(home, 'Videos') },
+    { name: 'Música', path: path.join(home, 'Music') },
     { name: 'Usuário', path: home },
   ]
     .filter((r) => fs.existsSync(r.path))
