@@ -145,6 +145,12 @@ namespace AudioLib {
             return device;
         }
 
+        public static string GetDefaultDeviceId(int flow) {
+            string id;
+            GetDefaultDevice((EDataFlow)flow).GetId(out id);
+            return id;
+        }
+
         static IAudioEndpointVolume GetEndpointVolume(EDataFlow flow) {
             object obj;
             var iid = IID_IAudioEndpointVolume;

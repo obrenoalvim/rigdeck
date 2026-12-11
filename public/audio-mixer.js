@@ -12,6 +12,7 @@ const APP_OUTPUT_TIP_KEY = 'rigdeck.appOutputTip';
 const APP_OUTPUT_TTL = 30000;
 const appOutputCache = new Map();
 let renderOutputs = null;
+let outputStatus = null;
 
 let pollTimer = null;
 let meterSource = null;
@@ -588,11 +589,38 @@ function buildGraphicEq(gains) {
   return panel;
 }
 
+function eqBadgeState(s) {
+  if (!s) return { text: 'Status indisponível', cls: 'neutral' };
+  if (!s.eq.installed) return { text: 'Sem Equalizer APO', cls: 'off' };
+  return s.apoOn ? { text: 'EQ ativo', cls: 'on' } : { text: 'EQ inativo nesta saída', cls: 'off' };
+}
+
+function paintOutputViews() {
+  const badge = document.getElementById('audio-eq-badge');
+  if (badge) {
+    const { text, cls } = eqBadgeState(outputStatus);
+    badge.textContent = text;
+    badge.className = `eq-badge ${cls}`;
+  }
+  const notice = document.getElementById('audio-output-notice');
+  if (notice) notice.hidden = outputStatus?.apoOn !== false;
+}
+
 async function fetchOutputStatus() {
-  const [devices, eq] = await Promise.all([api('/audio/devices'), api('/audio/eq')]);
-  const output = devices.render.find((d) => d.default) ?? null;
-  renderOutputs = devices.render;
-  return { devices, eq, output, apoOn: Boolean(output?.apo) };
+  let status;
+  try {
+    const [devices, eq] = await Promise.all([api('/audio/devices'), api('/audio/eq')]);
+    const output = devices.render.find((d) => d.default) ?? null;
+    renderOutputs = devices.render;
+    status = { devices, eq, output, apoOn: Boolean(output?.apo) };
+  } catch (e) {
+    outputStatus = null;
+    paintOutputViews();
+    throw e;
+  }
+  outputStatus = status;
+  paintOutputViews();
+  return status;
 }
 
 async function outputList() {
@@ -706,18 +734,16 @@ function openGuide() {
 function buildOutputNotice() {
   const notice = document.createElement('div');
   notice.className = 'output-notice';
+  notice.id = 'audio-output-notice';
   const text = document.createElement('span');
   text.textContent = 'O equalizador não está ativo nesta saída.';
   notice.append(text, makeButton('COMO ATIVAR', 'btn-ghost small', openGuide));
   return notice;
 }
 
-function eqBadge({ eq, apoOn }) {
-  const badge = document.createElement('button');
-  badge.type = 'button';
-  badge.className = `eq-badge ${apoOn ? 'on' : 'off'}`;
-  badge.textContent = !eq.installed ? 'Sem Equalizer APO' : apoOn ? 'EQ ativo' : 'EQ inativo nesta saída';
-  badge.onclick = openGuide;
+function eqBadge() {
+  const badge = makeButton('', 'eq-badge', openGuide);
+  badge.id = 'audio-eq-badge';
   return badge;
 }
 
@@ -764,9 +790,10 @@ async function refreshDevices() {
     return;
   }
   devicesEl.replaceChildren(
-    deviceField('Saída', status.devices.render, 'render', [eqBadge(status)]),
+    deviceField('Saída', status.devices.render, 'render', [eqBadge()]),
     deviceField('Entrada', status.devices.capture, 'capture')
   );
+  paintOutputViews();
 }
 
 function appOutputOf(pid) {
@@ -852,7 +879,8 @@ async function refreshEq() {
   const { eq } = status;
 
   eqEl.innerHTML = '';
-  if (!status.apoOn) eqEl.appendChild(buildOutputNotice());
+  eqEl.appendChild(buildOutputNotice());
+  paintOutputViews();
 
   if (!eq.installed) {
     document.getElementById('audio-eq-auto').replaceChildren();

@@ -4,45 +4,7 @@ param(
     [string]$Flow = 'render'
 )
 
-if (-not ('RigdeckAudioDev.RigdeckDevEnum' -as [type])) {
-    Add-Type -TypeDefinition @"
-using System;
-using System.Runtime.InteropServices;
-
-namespace RigdeckAudioDev {
-    [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
-    internal class MMDeviceEnumeratorClass { }
-
-    [Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    internal interface IMMDevice {
-        void Activate(IntPtr iid, int dwClsCtx, IntPtr pActivationParams, IntPtr ppInterface);
-        void OpenPropertyStore(int stgmAccess, IntPtr ppProperties);
-        void GetId([MarshalAs(UnmanagedType.LPWStr)] out string ppstrId);
-        void GetState(out int pdwState);
-    }
-
-    [Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    internal interface IMMDeviceEnumerator {
-        void EnumAudioEndpoints(int dataFlow, int dwStateMask, IntPtr ppDevices);
-        void GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice ppEndpoint);
-        void GetDevice([MarshalAs(UnmanagedType.LPWStr)] string pwstrId, out IMMDevice ppDevice);
-        void RegisterEndpointNotificationCallback(IntPtr pClient);
-        void UnregisterEndpointNotificationCallback(IntPtr pClient);
-    }
-
-    public static class RigdeckDevEnum {
-        public static string GetDefaultId(int dataFlow) {
-            var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorClass();
-            IMMDevice dev;
-            enumerator.GetDefaultAudioEndpoint(dataFlow, 1, out dev);
-            string id;
-            dev.GetId(out id);
-            return id;
-        }
-    }
-}
-"@
-}
+if (-not ('AudioLib.Core' -as [type])) { . "$PSScriptRoot\audio-lib.ps1" }
 
 if (-not ('RigdeckAudioDev.RigdeckPolicyConfig' -as [type])) {
     Add-Type -TypeDefinition @"
@@ -82,7 +44,7 @@ namespace RigdeckAudioDev {
 }
 
 function Get-DefaultEndpointId([int]$DataFlow) {
-    try { return [RigdeckAudioDev.RigdeckDevEnum]::GetDefaultId($DataFlow) } catch { return '' }
+    try { return [AudioLib.Core]::GetDefaultDeviceId($DataFlow) } catch { return '' }
 }
 
 function Get-Endpoints([string]$FlowName, [string]$DefaultId) {
