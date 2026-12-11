@@ -5,7 +5,7 @@ export function iconSrcFor(target) {
   if (!target) return null;
   const steamId = target.match(/^steam:\/\/rungameid\/(\d+)/i);
   if (steamId) return `https://cdn.cloudflare.steamstatic.com/steam/apps/${steamId[1]}/header.jpg`;
-  if (/\.exe$/i.test(target)) return `/api/icon?path=${encodeURIComponent(target)}`;
+  if (/^[a-zA-Z]:\\/.test(target) && !/[\\/]$/.test(target)) return `/api/icon?path=${encodeURIComponent(target)}`;
   return null;
 }
 

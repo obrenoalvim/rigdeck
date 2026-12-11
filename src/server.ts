@@ -309,7 +309,9 @@ app.get('/api/stats', async (_request, reply) => {
 
 app.get<{ Querystring: { path?: string } }>('/api/icon', async (request, reply) => {
   const target = request.query.path;
-  if (!target || !/\.exe$/i.test(target)) return reply.code(404).send();
+  if (!target || !/^[a-zA-Z]:\\/.test(target) || !fs.statSync(target, { throwIfNoEntry: false })?.isFile()) {
+    return reply.code(404).send();
+  }
   const buf = await extractIcon(target);
   if (!buf) return reply.code(404).send();
   reply.header('Content-Type', 'image/png');

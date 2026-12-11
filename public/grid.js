@@ -272,7 +272,7 @@ function buildTile(preset, i) {
         const t = s.target || '';
         const steamId = t.match(/^steam:\/\/rungameid\/(\d+)/i);
         if (steamId) return { type: 'steam', target: steamId[1] };
-        if (/\.exe$/i.test(t)) return { type: 'exe', target: t };
+        if (/^[a-zA-Z]:\\/.test(t) && !/[\\/]$/.test(t)) return { type: 'exe', target: t };
         if (/^https?:\/\//i.test(t)) return { type: 'url', target: t };
         return null;
       })

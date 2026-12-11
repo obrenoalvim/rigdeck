@@ -16,8 +16,10 @@ test('parentOf sobe uma pasta e termina na lista de locais', () => {
   assert.strictEqual(parentOf('C:\\'), null);
 });
 
-test('iconSrcFor: steam usa CDN, exe usa /api/icon, resto sem icone', () => {
+test('iconSrcFor: steam usa CDN, qualquer arquivo usa /api/icon, resto sem icone', () => {
   assert.match(iconSrcFor('steam://rungameid/730'), /apps\/730\/header\.jpg$/);
+  assert.match(iconSrcFor('C:\\a\\script.ahk'), /^\/api\/icon\?path=/);
   assert.match(iconSrcFor('C:\\a\\b.exe'), /^\/api\/icon\?path=/);
+  assert.strictEqual(iconSrcFor('C:\\pasta\\'), null);
   assert.strictEqual(iconSrcFor('https://x.com'), null);
 });
