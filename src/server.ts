@@ -526,6 +526,47 @@ app.post<{ Params: { pid: string }; Body: { volume?: number; muted?: boolean } }
   }
 );
 
+app.get<{ Params: { pid: string } }>('/api/audio/session/:pid/output', async (request, reply) => {
+  try {
+    const result = JSON.parse(
+      await runPsScript('fast', 'app-output.ps1', { Action: 'get', ProcessId: Number(request.params.pid) })
+    );
+    if (!result.ok) throw new Error(result.error || 'falha ao ler a saida do app');
+    return { deviceId: result.deviceId ?? null };
+  } catch (e) {
+    const err = e as Error;
+    logError(`GET /api/audio/session/${request.params.pid}/output failed:`, err.message);
+    return reply.code(500).send({ error: err.message });
+  }
+});
+
+app.post<{ Params: { pid: string }; Body: { deviceId?: unknown } }>(
+  '/api/audio/session/:pid/output',
+  async (request, reply) => {
+    const { deviceId } = request.body;
+    if (deviceId !== null && typeof deviceId !== 'string') return reply.code(400).send({ error: 'deviceId invalido' });
+    if (typeof deviceId === 'string') {
+      const devices = await listDevices();
+      if (!devices.render.some((d) => d.id === deviceId)) return reply.code(400).send({ error: 'dispositivo desconhecido' });
+    }
+    try {
+      const result = JSON.parse(
+        await runPsScript('fast', 'app-output.ps1', {
+          Action: 'set',
+          ProcessId: Number(request.params.pid),
+          DeviceId: deviceId ?? '',
+        })
+      );
+      if (!result.ok) throw new Error(result.error || 'falha ao trocar a saida do app');
+      return { ok: true };
+    } catch (e) {
+      const err = e as Error;
+      logError(`POST /api/audio/session/${request.params.pid}/output failed:`, err.message);
+      return reply.code(500).send({ error: err.message });
+    }
+  }
+);
+
 app.get('/api/audio/meters', async (request, reply) => {
   reply.hijack();
   reply.raw.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
