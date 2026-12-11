@@ -1982,6 +1982,15 @@ body.tile-dragging #grid { scroll-snap-type: none; }
 .music-progress { width: min(360px, 100%); height: 6px; border-radius: 3px; background: var(--edge); overflow: hidden; }
 .music-progress-fill { display: block; height: 100%; width: 0; background: var(--accent); }
 
+.widget-value.danger, .widget-big.danger { color: var(--fail); }
+.cs2-setup, .cs2-live { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+.cs2-setup[hidden], .cs2-live[hidden] { display: none; }
+.cs2-info { margin: 0; max-width: 360px; font-size: 13px; line-height: 1.5; color: var(--text-dim); text-align: center; }
+.cs2-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: min(360px, 100%); padding: 8px; border: 1px solid rgb(255 255 255 / .08); border-radius: 16px; background: var(--panel); }
+.cs2-cell { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 8px; background: var(--panel-raised); }
+.cs2-cell-label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim); }
+.cs2-cell-value { font-family: var(--font-display); font-size: 18px; font-variant-numeric: tabular-nums; }
+
 #item-fs-path { cursor: pointer; }
 
 .picker-body:has(.picker-quick) {

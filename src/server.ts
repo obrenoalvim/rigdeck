@@ -35,6 +35,7 @@ import { runningPresetIds } from './lib/running.js';
 import { groupGames } from './lib/games.js';
 import { parseWlan, rates, type NetSample } from './lib/network.js';
 import { getWeather } from './lib/weather.js';
+import { applyGsi, cfgText, EMPTY_CS2, libraryPathsOf, type Cs2State, type Cs2Payload } from './lib/cs2.js';
 import { WIDGET_TYPES, type Monitor, type Preset, type Program, type Sound } from './types.js';
 
 process.on('uncaughtException', (err) => logError('uncaughtException', err.stack ?? err));
@@ -54,6 +55,35 @@ interface EqPreset {
 const eqPresetsStore = createStore<EqPreset>(process.env.EQ_PRESETS_FILE ?? path.join(PROJECT_ROOT, 'eq-presets.json'));
 const eqRulesStore = createStore<EqRule>(process.env.EQ_RULES_FILE ?? path.join(PROJECT_ROOT, 'eq-rules.json'));
 const GET_PROGRAMS_SCRIPT = path.join(PROJECT_ROOT, 'scripts', 'get-programs.ps1');
+const CS2_TOKEN_FILE = path.join(PROJECT_ROOT, 'cs2-token.txt');
+const CS2_CFG_NAME = 'gamestate_integration_rigdeck.cfg';
+const CS2_CFG_SUBDIR = path.join('steamapps', 'common', 'Counter-Strike Global Offensive', 'game', 'csgo', 'cfg');
+const CS2_ONLINE_MS = 35000;
+const CS2_DIR_TTL_MS = 60000;
+
+function loadCs2Token(): string {
+  if (fs.existsSync(CS2_TOKEN_FILE)) return fs.readFileSync(CS2_TOKEN_FILE, 'utf8').trim();
+  const token = randomUUID();
+  fs.writeFileSync(CS2_TOKEN_FILE, token);
+  return token;
+}
+const cs2Token = loadCs2Token();
+let cs2State: Cs2State = EMPTY_CS2;
+
+let cs2DirCache: { value: string | null; at: number } | null = null;
+async function findCs2CfgDir(): Promise<string | null> {
+  if (cs2DirCache && Date.now() - cs2DirCache.at < CS2_DIR_TTL_MS) return cs2DirCache.value;
+  let value: string | null = null;
+  const steam = (await runPsScript('fast', 'get-steam-path.ps1')).trim();
+  if (steam) {
+    const vdf = path.join(steam, 'steamapps', 'libraryfolders.vdf');
+    const libs = [steam, ...(fs.existsSync(vdf) ? libraryPathsOf(fs.readFileSync(vdf, 'utf8')) : [])];
+    const lib = libs.find((l) => fs.existsSync(path.join(l, 'steamapps', 'appmanifest_730.acf')));
+    if (lib) value = path.join(lib, CS2_CFG_SUBDIR);
+  }
+  cs2DirCache = { value, at: Date.now() };
+  return value;
+}
 
 function runPowershell<T>(scriptPath: string, parse: (stdout: string) => T): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -356,6 +386,30 @@ app.get<{ Querystring: { city?: string } }>('/api/widgets/weather', async (reque
     logError('GET /api/widgets/weather failed:', err.message);
     return reply.code(502).send({ error: err.message });
   }
+});
+
+app.post<{ Body: Cs2Payload }>('/api/cs2/gsi', async (request, reply) => {
+  if (request.body?.auth?.token === cs2Token) cs2State = applyGsi(cs2State, request.body, Date.now());
+  return reply.code(204).send();
+});
+
+app.get('/api/widgets/cs2', async () => {
+  const dir = await findCs2CfgDir();
+  return {
+    ...cs2State,
+    connected: cs2State.connected && Date.now() - cs2State.updatedAt < CS2_ONLINE_MS,
+    now: Date.now(),
+    installed: dir !== null && fs.existsSync(path.join(dir, CS2_CFG_NAME)),
+  };
+});
+
+app.post('/api/cs2/install', async (_request, reply) => {
+  const dir = await findCs2CfgDir();
+  if (!dir) return reply.code(404).send({ error: 'CS2 nao encontrado' });
+  const file = path.join(dir, CS2_CFG_NAME);
+  fs.writeFileSync(file, cfgText(cs2Token, PORT));
+  log(`cs2/install: ${file}`);
+  return { ok: true, path: file };
 });
 
 app.get('/api/export', async (_request, reply) => {
