@@ -7,6 +7,7 @@ import { getLastStats } from './status.js';
 import { enableTileDrag } from './tile-drag.js';
 import { buildWidgetTile, refreshWidgetTiles } from './widgets/registry.js';
 import './widgets/timers.js';
+import './widgets/clock.js';
 import './widgets/games.js';
 import './widgets/cs2.js';
 import './widgets/system.js';

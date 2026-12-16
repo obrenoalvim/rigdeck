@@ -2,6 +2,8 @@ import { api } from './api.js';
 import { state } from './state.js';
 import { showToast } from './toast.js';
 import { createMany } from './editor.js';
+import { confirmDialog } from './confirm.js';
+import { otherProfiles, copyToProfile } from './profiles.js';
 
 let menuEl = null;
 
@@ -27,6 +29,7 @@ function itemsFor(tile) {
     ['✎ Editar…', () => { location.href = '/config/?id=' + preset.id; }],
     [preset.pinned ? '☆ Desafixar' : '★ Fixar na primeira página', () => api(`/presets/${preset.id}`, { method: 'PUT', body: JSON.stringify({ pinned: !preset.pinned }) }).then(refresh)],
     ['⧉ Duplicar', () => duplicate(preset)],
+    ...(otherProfiles().length ? [['⇄ Copiar para outro perfil…', () => copyToProfile(preset)]] : []),
     'sep',
     [isFolder ? '🗑 Remover pasta (e o que tem dentro)' : '🗑 Remover', () => remove(preset), true],
   ];
@@ -43,7 +46,7 @@ function descendants(id) {
 async function remove(preset) {
   const inside = preset.kind === 'folder' ? descendants(preset.id) : [];
   const extra = inside.length ? ` e ${inside.length} item(ns) dentro dela` : '';
-  if (!confirm(`Remover "${preset.name}"${extra}?`)) return;
+  if (!(await confirmDialog(`Remover "${preset.name}"${extra}?`, { okLabel: 'Remover', danger: true }))) return;
   for (const id of [...inside, preset.id]) await api(`/presets/${id}`, { method: 'DELETE' });
   if (state.currentFolderId === preset.id) state.currentFolderId = preset.parentId || null;
   refresh();

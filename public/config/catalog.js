@@ -215,6 +215,14 @@ export const ACTIONS = [
     create: () => ({ name: 'Pasta', icon: '📁', kind: 'folder', steps: [] })
   },
   {
+    id: 'widget-clock',
+    glyph: 'clock',
+    label: 'Data e hora',
+    icon: '🕒',
+    category: 'Widgets',
+    create: () => ({ name: 'Data e hora', kind: 'widget', widget: { type: 'clock', options: {} } })
+  },
+  {
     id: 'widget-stopwatch',
     glyph: 'timer',
     label: 'Cronômetro',

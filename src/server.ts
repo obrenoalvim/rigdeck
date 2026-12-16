@@ -36,7 +36,11 @@ import { decideEqAction, normalizeProcessName, type EqAutoState, type EqRule } f
 import { runningPresetIds } from './lib/running.js';
 import { groupGames } from './lib/games.js';
 import { parseWlan, rates, type NetSample } from './lib/network.js';
-import { getWeather } from './lib/weather.js';
+import { getWeather, searchCities } from './lib/weather.js';
+import { getLinkTitle } from './lib/link-meta.js';
+import { createProfiles } from './lib/profiles.js';
+import os from 'node:os';
+import QRCode from 'qrcode';
 import { applyGsi, cfgText, EMPTY_CS2, libraryPathsOf, type Cs2State, type Cs2Payload } from './lib/cs2.js';
 import { STATE_SOURCES, TILE_SIZES, WIDGET_TYPES, type Monitor, type Preset, type Program, type Sound } from './types.js';
 import { readStates, sameStates, usedSources } from './lib/states.js';
@@ -49,7 +53,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 4321;
 const SERVER_VERSION = String(Date.now());
 const PROJECT_ROOT = path.join(__dirname, '..');
-const store = createStore<Preset>(process.env.PRESETS_FILE ?? path.join(PROJECT_ROOT, 'presets.json'));
+const profiles = createProfiles(process.env.PRESETS_FILE ?? path.join(PROJECT_ROOT, 'presets.json'));
+const store = profiles.store;
 const soundsStore = createStore<Sound>(process.env.SOUNDS_FILE ?? path.join(PROJECT_ROOT, 'sounds.json'));
 interface EqPreset {
   id: string;
@@ -408,6 +413,17 @@ app.get('/api/widgets/network', async (_request, reply) => {
   }
 });
 
+app.get<{ Querystring: { q?: string } }>('/api/widgets/weather/cities', async (request, reply) => {
+  const q = String(request.query.q ?? '').trim();
+  if (q.length < 2 || q.length > 60) return reply.code(400).send({ error: 'busca de 2 a 60 caracteres' });
+  try {
+    return await searchCities(q);
+  } catch (e) {
+    logError('GET /api/widgets/weather/cities failed:', (e as Error).message);
+    return reply.code(502).send({ error: 'busca de cidade indisponivel' });
+  }
+});
+
 app.get<{ Querystring: { city?: string } }>('/api/widgets/weather', async (request, reply) => {
   const city = (request.query.city ?? '').trim();
   if (city.length < 1 || city.length > 60) return reply.code(400).send({ error: 'cidade obrigatoria (1 a 60 caracteres)' });
@@ -472,6 +488,70 @@ app.get<{ Params: { index: string } }>('/api/screens/:index', async (request, re
     if (e instanceof MonitorNotFoundError) return reply.code(404).send({ error: e.message });
     logError(`GET /api/screens/${index} failed:`, (e as Error).message);
     return reply.code(500).send({ error: (e as Error).message });
+  }
+});
+
+app.get<{ Querystring: { url?: string } }>('/api/link-meta', async (request, reply) => {
+  const url = String(request.query.url ?? '');
+  if (!/^https?:\/\//i.test(url) || url.length > 2000) return reply.code(400).send({ error: 'url invalida' });
+  try {
+    return { title: await getLinkTitle(url) };
+  } catch (e) {
+    return reply.code(400).send({ error: (e as Error).message });
+  }
+});
+
+app.get('/api/connect', async () => {
+  const virtual = (name: string) => Number(/vethernet|virtual|vmware|wsl|docker|vpn|radmin|hamachi|tailscale|zerotier/i.test(name));
+  const found = Object.entries(os.networkInterfaces())
+    .flatMap(([name, list]) => (list ?? []).filter((i) => i.family === 'IPv4' && !i.internal).map((i) => ({ name, url: `http://${i.address}:${PORT}/` })))
+    .sort((a, b) => virtual(a.name) - virtual(b.name));
+  return Promise.all(found.map(async (e) => ({ ...e, svg: await QRCode.toString(e.url, { type: 'svg', margin: 2 }) })));
+});
+
+app.get('/api/profiles', async () => profiles.summary());
+
+app.post<{ Body: { name?: string; copyCurrent?: boolean } }>('/api/profiles', async (request, reply) => {
+  const name = String(request.body?.name ?? '').trim();
+  if (!name || name.length > 40) return reply.code(400).send({ error: 'nome de 1 a 40 caracteres' });
+  const profile = profiles.create(name, request.body?.copyCurrent === true);
+  emit({ type: 'profile-changed' });
+  return profile;
+});
+
+app.post<{ Params: { id: string } }>('/api/profiles/:id/activate', async (request, reply) => {
+  if (!profiles.activate(request.params.id)) return reply.code(404).send({ error: 'perfil nao encontrado' });
+  emit({ type: 'profile-changed' });
+  return { ok: true };
+});
+
+app.delete<{ Params: { id: string } }>('/api/profiles/:id', async (request, reply) => {
+  if (!profiles.remove(request.params.id)) return reply.code(400).send({ error: 'esse perfil nao pode ser apagado' });
+  emit({ type: 'profile-changed' });
+  return { ok: true };
+});
+
+app.post<{ Body: { theme?: string } }>('/api/profiles/theme', async (request, reply) => {
+  const theme = String(request.body?.theme ?? '');
+  if (!/^[a-z-]{1,30}$/.test(theme)) return reply.code(400).send({ error: 'tema invalido' });
+  profiles.setTheme(theme);
+  emit({ type: 'profile-changed' });
+  return { ok: true };
+});
+
+app.post<{ Params: { id: string }; Body: { profileId?: string } }>('/api/presets/:id/copy', async (request, reply) => {
+  if (!profiles.copyTo(request.params.id, String(request.body?.profileId ?? ''))) {
+    return reply.code(400).send({ error: 'nao deu para copiar para esse perfil' });
+  }
+  return { ok: true };
+});
+
+app.get('/api/fps', async (_request, reply) => {
+  try {
+    return JSON.parse(await runPsScript('fast', 'get-fps.ps1'));
+  } catch (e) {
+    logError('GET /api/fps failed:', (e as Error).message);
+    return reply.code(500).send({ error: 'fps indisponivel' });
   }
 });
 

@@ -1,6 +1,6 @@
 import { logError } from './log.js';
 
-export type DeckEvent = { type: 'presets-changed' } | { type: 'states'; states: Record<string, boolean> };
+export type DeckEvent = { type: 'presets-changed' } | { type: 'profile-changed' } | { type: 'states'; states: Record<string, boolean> };
 
 type Listener = (e: DeckEvent) => void;
 

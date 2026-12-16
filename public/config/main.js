@@ -6,7 +6,7 @@ import { ACTIONS } from './catalog.js';
 import { renderKeys, renderCrumbs } from './canvas.js';
 import { renderActions } from './actions.js';
 import { renderInspector } from './inspector.js';
-import '../theme.js';
+import { useProfileTheme } from '../theme.js';
 
 const ui = { presets: [], folderId: null, selectedId: null, monitors: [], obsScenes: [] };
 
@@ -151,7 +151,8 @@ function draw() {
     chooseFolder,
     monitors: ui.monitors,
     obsScenes: ui.obsScenes,
-    pickProgram: async () => (await pickPrograms({ multi: false }))?.[0] || null
+    pickProgram: async () => (await pickPrograms({ multi: false }))?.[0] || null,
+    linkTitle: (url) => api('/link-meta?url=' + encodeURIComponent(url)).then((r) => r.title, () => null)
   };
   renderCrumbs(crumbs, ui.presets, ui.folderId, openFolder);
   renderKeys(keys, {
@@ -205,11 +206,32 @@ async function load() {
 
 load().catch((e) => showToast('Erro carregando: ' + e.message, false));
 
+const profileLabel = document.getElementById('pe-profile');
+
+async function showProfile() {
+  try {
+    const data = await api('/profiles');
+    const active = data.profiles.find((p) => p.id === data.active);
+    profileLabel.textContent = data.profiles.length > 1 && active ? `Perfil: ${active.name}` : '';
+    if (active?.theme) useProfileTheme(active.theme);
+  } catch {
+    profileLabel.textContent = '';
+  }
+}
+
+showProfile();
+
 const es = new EventSource('/api/events');
 es.addEventListener('message', (e) => {
   try {
     const msg = JSON.parse(e.data);
     if (msg.type === 'presets-changed' && !saveTimer) reload();
+    if (msg.type === 'profile-changed') {
+      ui.folderId = null;
+      ui.selectedId = null;
+      showProfile();
+      reload();
+    }
   } catch (err) {}
 });
 
@@ -217,7 +239,29 @@ renderActions(actionList, actionSearch, addAction);
 openActionsBtn.addEventListener('click', openActions);
 actionsCloseBtn.addEventListener('click', closeActions);
 
+const connectBox = document.getElementById('pe-connect');
+
+async function showConnect() {
+  try {
+    const entries = await api('/connect');
+    connectBox.replaceChildren(
+      ...entries.map((entry) => {
+        const figure = document.createElement('figure');
+        figure.innerHTML = entry.svg;
+        const caption = document.createElement('figcaption');
+        caption.textContent = `${entry.name}: ${entry.url}`;
+        figure.append(caption);
+        return figure;
+      })
+    );
+    if (!entries.length) connectBox.textContent = 'Nenhuma rede encontrada.';
+  } catch (e) {
+    connectBox.textContent = 'Erro gerando o QR: ' + e.message;
+  }
+}
+
 openSettingsBtn.addEventListener('click', () => {
+  showConnect();
   settingsDrawer.hidden = false;
   closeSettingsBtn.focus();
 });
@@ -231,7 +275,7 @@ document.addEventListener('keydown', (e) => {
   closeActions();
 });
 
-const statLabels = { cpu: 'CPU', ram: 'RAM', disk: 'Disco', claude5h: 'Claude 5h', claudeWeek: 'Claude semanal' };
+const statLabels = { cpu: 'CPU', ram: 'RAM', disk: 'Disco', fps: 'FPS (precisa do RivaTuner)', claude5h: 'Claude 5h', claudeWeek: 'Claude semanal' };
 for (const key of STAT_KEYS) {
   const label = document.createElement('label');
   const input = document.createElement('input');

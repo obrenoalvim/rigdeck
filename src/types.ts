@@ -32,7 +32,7 @@ export interface Sound {
   keybind: string | null;
 }
 
-export const WIDGET_TYPES = ['stopwatch', 'timer', 'pomodoro', 'games', 'mic', 'weather', 'network', 'music', 'cs2', 'output'];
+export const WIDGET_TYPES = ['stopwatch', 'timer', 'pomodoro', 'games', 'mic', 'weather', 'network', 'music', 'cs2', 'output', 'clock'];
 
 export const STATE_SOURCES = ['obs-mic', 'obs-record', 'obs-stream', 'mic-muted', 'master-muted'] as const;
 

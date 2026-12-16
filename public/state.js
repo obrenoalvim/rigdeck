@@ -6,20 +6,27 @@ function loadCollapsedFolders() {
   }
 }
 
-export const STAT_KEYS = ['cpu', 'ram', 'disk', 'claude5h', 'claudeWeek'];
+export const STAT_KEYS = ['cpu', 'ram', 'disk', 'fps', 'claude5h', 'claudeWeek'];
+const OPT_IN_STATS = ['fps'];
+
+function readJson(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key));
+  } catch {
+    return null;
+  }
+}
 
 function loadVisibleStats() {
-  try {
-    const hidden = JSON.parse(localStorage.getItem('rigdeck-hidden-stats'));
-    if (Array.isArray(hidden)) return new Set(STAT_KEYS.filter((k) => !hidden.includes(k)));
-  } catch {
-  }
-  return new Set(STAT_KEYS);
+  const visible = readJson('rigdeck-visible-stats');
+  if (Array.isArray(visible)) return new Set(STAT_KEYS.filter((k) => visible.includes(k)));
+  const hidden = readJson('rigdeck-hidden-stats');
+  const off = new Set([...OPT_IN_STATS, ...(Array.isArray(hidden) ? hidden : [])]);
+  return new Set(STAT_KEYS.filter((k) => !off.has(k)));
 }
 
 export function saveVisibleStats(visible) {
-  const hidden = STAT_KEYS.filter((k) => !visible.has(k));
-  localStorage.setItem('rigdeck-hidden-stats', JSON.stringify(hidden));
+  localStorage.setItem('rigdeck-visible-stats', JSON.stringify(STAT_KEYS.filter((k) => visible.has(k))));
 }
 
 export const state = {

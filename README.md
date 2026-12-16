@@ -130,11 +130,18 @@ can be tested in isolation.
 - **Live sync.** Every open phone or tab updates as soon as something
   changes on another one.
 - **Installable PWA.** Works as a home-screen app on the phone, with a
-  compact landscape layout: up to 4 buttons per page, in a sliding tray,
-  like phone app icons.
+  layout that measures the screen and pages sideways when the buttons do
+  not fit, with page dots or a page counter.
 - **Deck on the PC.** Ctrl+Alt+D opens or hides a small RigDeck window that
   stays on top of everything on the PC itself, like Elgato's Virtual Stream
   Deck. It uses Brave, Chrome or Edge in app mode.
+- **Profiles.** Separate sets of buttons (Work, Games, Stream), each with
+  its own theme. Switching applies to every device at once, and a button
+  can be copied to another profile from its right-click menu.
+- **Connect by QR code.** The editor settings show a QR code for each
+  network, so a phone joins by pointing the camera at the screen.
+- **Clock widget** in any time zone, and an **FPS** reading from RivaTuner
+  in the status bar (optional).
 - **Export and import.** Back up all presets in a single JSON file.
 - **Auto-start without admin.** Starts itself on login via a shortcut in the
   Windows Startup folder, with no elevated privileges required.

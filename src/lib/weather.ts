@@ -53,7 +53,23 @@ async function fetchJson<T>(url: string): Promise<T> {
   return (await res.json()) as T;
 }
 
+export function parseCity(city: string): Geo | null {
+  const m = /^(.+)@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(city);
+  return m ? { name: m[1], latitude: Number(m[2]), longitude: Number(m[3]) } : null;
+}
+
+export async function searchCities(query: string): Promise<Array<{ label: string; value: string }>> {
+  const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=6&language=pt&format=json`;
+  const json = await fetchJson<{ results?: Array<Geo & { admin1?: string; country?: string }> }>(url);
+  return (json.results ?? []).map((r) => ({
+    label: [r.name, r.admin1, r.country].filter(Boolean).join(', '),
+    value: `${r.name}@${r.latitude.toFixed(4)},${r.longitude.toFixed(4)}`,
+  }));
+}
+
 async function geocode(city: string): Promise<Geo> {
+  const exact = parseCity(city);
+  if (exact) return exact;
   const key = city.toLowerCase();
   const cached = geoCache.get(key);
   if (cached) return cached;

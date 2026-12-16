@@ -242,7 +242,15 @@ export function renderInspector(root, preset, ctx) {
 
     const stepsBox = document.createElement('div');
     const steps = lastVariant === 'double' ? (preset.doubleSteps || []) : (preset.steps || []);
-    renderSteps(stepsBox, steps, (next) => ctx.save(lastVariant === 'double' ? { doubleSteps: next } : { steps: next }), ctx);
+    renderSteps(stepsBox, steps, (next) => {
+      ctx.save(lastVariant === 'double' ? { doubleSteps: next } : { steps: next });
+      const url = next[0]?.type === 'launch' ? next[0].target : '';
+      if (preset.name === 'Site' && /^https?:\/\/[^/]+\.[^/]+/i.test(url ?? '')) {
+        ctx.linkTitle(url).then((title) => {
+          if (title && preset.name === 'Site') ctx.save({ name: title.slice(0, 30) });
+        });
+      }
+    }, ctx);
     secB.appendChild(stepsBox);
 
     const holdHint = document.createElement('p');

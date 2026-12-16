@@ -9,8 +9,17 @@ export const THEMES = [
   { id: 'prisma', label: 'Prisma' },
 ];
 
+import { api } from './api.js';
+
 const KEY = 'rigdeck.theme';
 const select = document.getElementById('theme-select');
+
+export function useProfileTheme(id) {
+  if (!THEMES.some((t) => t.id === id)) return;
+  localStorage.setItem(KEY, id);
+  applyTheme(id);
+  if (select) select.value = id;
+}
 
 function applyTheme(id) {
   if (id === 'padrao') delete document.documentElement.dataset.theme;
@@ -29,5 +38,6 @@ if (select) {
   select.addEventListener('change', () => {
     localStorage.setItem(KEY, select.value);
     applyTheme(select.value);
+    api('/profiles/theme', { method: 'POST', body: JSON.stringify({ theme: select.value }) }).catch(() => {});
   });
 }

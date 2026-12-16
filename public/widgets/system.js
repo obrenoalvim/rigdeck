@@ -5,6 +5,7 @@ import { openModal } from '../picker.js';
 import { weatherInfo, formatBps } from './weather-codes.js';
 
 const CITY_KEY = 'rigdeck.weatherCity';
+const cityName = (city) => city.split('@')[0];
 const WEATHER_HOURS = 12;
 const WEATHER_MS = 600000;
 const NETWORK_MS = 2000;
@@ -111,14 +112,45 @@ function askCity(current) {
   input.type = 'text';
   input.placeholder = 'Ex: São Paulo';
   input.setAttribute('aria-label', 'Cidade');
-  input.value = current || localStorage.getItem(CITY_KEY) || '';
+  const saved = current || localStorage.getItem(CITY_KEY) || '';
+  input.value = cityName(saved);
+  let chosen = saved.includes('@') ? saved : null;
+  const list = el('div', 'trigger-suggestions');
+  list.hidden = true;
+  const picker = el('div', 'trigger-picker');
+  picker.append(input, list);
+  let timer = null;
+  let seq = 0;
+  input.oninput = () => {
+    chosen = null;
+    clearTimeout(timer);
+    const mine = ++seq;
+    timer = setTimeout(async () => {
+      const q = input.value.trim();
+      const found = q.length < 2 ? [] : await api(`/widgets/weather/cities?q=${encodeURIComponent(q)}`).catch(() => []);
+      if (mine !== seq) return;
+      list.replaceChildren(
+        ...found.map((c) => {
+          const row = el('button', 'trigger-suggestion', c.label);
+          row.type = 'button';
+          row.onclick = () => {
+            chosen = c.value;
+            input.value = c.label;
+            list.hidden = true;
+          };
+          return row;
+        })
+      );
+      list.hidden = !found.length;
+    }, 300);
+  };
   const cancel = el('button', 'btn-ghost', 'CANCELAR');
   cancel.type = 'button';
   cancel.onclick = () => modal.finish(null);
   const ok = el('button', 'btn-solid', current ? 'SALVAR' : 'ADICIONAR');
   ok.type = 'button';
   const submit = () => {
-    const city = input.value.trim();
+    const city = chosen ?? input.value.trim();
     if (city) localStorage.setItem(CITY_KEY, city);
     modal.finish(city || null);
   };
@@ -128,7 +160,7 @@ function askCity(current) {
     e.preventDefault();
     submit();
   };
-  modal.body.append(input);
+  modal.body.append(picker);
   modal.footer.append(cancel, ok);
   input.focus();
   return modal.result;
@@ -154,7 +186,7 @@ function tomorrowText(next) {
 
 function paintWeatherTile(face, weather) {
   const { value, sub } = faceParts(face);
-  setText(sub, face.dataset.city);
+  setText(sub, cityName(face.dataset.city));
   const size = tileSize(face);
   const strip = tileExtra(face, 'weather-hours tile-hours', Boolean(weather) && size !== '1x1');
   const tomorrow = tileExtra(face, 'widget-sub tile-tomorrow', Boolean(weather) && size === '2x2');
@@ -225,7 +257,7 @@ function openWeatherPanel(host, preset) {
       refreshWidgetTiles();
       host.replaceChildren();
       openWeatherPanel(host, preset);
-      showToast(`Cidade trocada para ${next}.`);
+      showToast(`Cidade trocada para ${cityName(next)}.`);
     } catch (e) {
       showToast(`Erro trocando cidade: ${e.message}`, false);
     }

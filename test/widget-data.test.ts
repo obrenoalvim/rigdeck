@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import { parseWlan, rates } from '../src/lib/network.js';
-import { shapeForecast } from '../src/lib/weather.js';
+import { shapeForecast, parseCity } from '../src/lib/weather.js';
 
 test('parseWlan le SSID e sinal em ingles e ignora BSSID', () => {
   const text = [
@@ -65,4 +65,9 @@ test('shapeForecast pega 12 horas a partir da primeira >= now e arredonda', () =
   assert.deepStrictEqual(out.hours[0], { time: '11:00', temp: 22, code: 2 });
   assert.deepStrictEqual(out.hours[11], { time: '22:00', temp: 33, code: 13 });
   assert.deepStrictEqual(out.tomorrow, { max: 31, min: 18, code: 61 });
+});
+
+test('parseCity lê coordenadas e ignora nome puro', () => {
+  assert.deepStrictEqual(parseCity('Barreiras@-12.15,-45.00'), { name: 'Barreiras', latitude: -12.15, longitude: -45 });
+  assert.strictEqual(parseCity('Barreiras'), null);
 });

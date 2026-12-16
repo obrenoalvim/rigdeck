@@ -7,6 +7,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Profiles: separate sets of buttons, each with its own theme, switched for
+  every device at once (`/api/profiles`). A button or folder can be copied to
+  another profile from the deck's right-click menu.
+- QR codes to connect a phone, in the editor settings (`GET /api/connect`).
+- Site buttons named after the page title when the URL is typed. The server
+  only fetches public addresses (`GET /api/link-meta`).
+- Themed confirmation dialog instead of the browser's `confirm()`.
+- Weather city search with suggestions, saved with coordinates so a city with
+  the same name elsewhere is never picked (`GET /api/widgets/weather/cities`).
+- Clock widget in any time zone.
+- Optional FPS reading from RivaTuner Statistics Server in the status bar
+  (`GET /api/fps`).
 - Live sync: a new `GET /api/events` server-sent-events stream pushes
   `presets-changed` to every open device, so an edit on one phone shows up
   on the others right away.

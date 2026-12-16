@@ -61,11 +61,17 @@ function claude5hLabel(claude) {
   return `CLAUDE 5H (${time})`;
 }
 
+function fpsText(game) {
+  if (game?.fps != null) return String(game.fps);
+  return game?.rtss ? 'sem jogo' : 'abra o RTSS';
+}
+
 function buildStatTiles(s) {
   const stale = !!s.claude?.claudeStale;
   return {
     cpu: statMini({ label: 'CPU', pct: s.cpuPercent, value: `${s.cpuPercent}%` }),
     ram: statMini({ label: 'RAM', pct: s.ramPercent, value: `${s.ramUsedGB}/${s.ramTotalGB}GB`, shortValue: `${Math.round(s.ramPercent)}%` }),
+    fps: statMini({ label: 'FPS', pct: 0, value: fpsText(s.game), extraClass: 'fps', stale: s.game?.fps == null }),
     disk: statMini({ label: 'DISCO', pct: s.diskPercent, value: `${s.diskFreeGB}GB livre`, shortValue: `${s.diskFreeGB}G`, extraClass: 'disk' }),
     claude5h: s.claude
       ? statMini({ label: claude5hLabel(s.claude), short: '5H', pct: s.claude.claudePercent, value: `${s.claude.claudePercent}%`, extraClass: 'claude', stale })
@@ -88,6 +94,7 @@ function renderStats(s) {
 export async function pollStats() {
   try {
     const s = await api('/stats');
+    if (state.visibleStats.has('fps')) s.game = await api('/fps').catch(() => null);
     lastStats = s;
     document.dispatchEvent(new Event('stats:update'));
     renderStats(s);

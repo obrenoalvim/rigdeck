@@ -18,6 +18,12 @@
   <script>try{var t=localStorage.getItem('rigdeck.theme');if(t&&t!=='padrao')document.documentElement.dataset.theme=t}catch(e){}</script>
   <link rel="stylesheet" href="/style.css" />
   <link rel="modulepreload" href="/api.js" />
+  <link rel="modulepreload" href="/icon.js" />
+  <link rel="modulepreload" href="/tile-pages.js" />
+  <link rel="modulepreload" href="/confirm.js" />
+  <link rel="modulepreload" href="/profiles.js" />
+  <link rel="modulepreload" href="/widgets/clock.js" />
+  <link rel="modulepreload" href="/widgets/clock-core.js" />
   <link rel="modulepreload" href="/state.js" />
   <link rel="modulepreload" href="/status.js" />
   <link rel="modulepreload" href="/toast.js" />
@@ -53,6 +59,7 @@
     </div>
     <div id="stats" class="stats"></div>
     <div class="header-right">
+      <button class="btn-ghost profile-btn" id="profile-btn" title="Perfis" aria-label="Perfis"><svg class="i" aria-hidden="true"><use href="/icons/lucide.svg#users"/></svg><span id="profile-name" hidden></span></button>
       <div id="status" class="status">
         <span class="led"></span>
         <span id="status-text" class="sr-only">verificando</span>

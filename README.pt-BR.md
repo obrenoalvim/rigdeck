@@ -130,11 +130,19 @@ cada uma isolada.
 - **Sincronização ao vivo.** Todo celular ou aba aberta atualiza assim que
   algo muda em outro.
 - **PWA instalável.** Funciona como app na tela inicial do celular, com
-  layout compacto em landscape: até 4 botões por página, numa bandeja
-  deslizável, igual ícones de celular.
+  grade que mede a tela e pagina para o lado quando os botões não cabem,
+  com pontinhos ou contador de páginas.
 - **Deck no PC.** Ctrl+Alt+D abre ou esconde uma janela pequena do RigDeck
   que fica por cima de tudo no próprio PC, como o Virtual Stream Deck da
   Elgato. Usa Brave, Chrome ou Edge em modo app.
+- **Perfis.** Conjuntos separados de botões (Trabalho, Jogos, Stream),
+  cada um com o próprio tema. Trocar vale para todos os aparelhos ao mesmo
+  tempo, e um botão pode ser copiado para outro perfil pelo menu do botão
+  direito.
+- **Conectar por QR code.** As configurações do editor mostram um QR code
+  para cada rede, e o celular entra apontando a câmera para a tela.
+- **Widget de relógio** em qualquer fuso, e **FPS** lido do RivaTuner na
+  barra de status (opcional).
 - **Export e import.** Backup de todos os presets em um JSON.
 - **Auto-start sem admin.** Sobe sozinho no login via atalho na pasta
   Inicializar do Windows, sem privilégios elevados.

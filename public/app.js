@@ -9,6 +9,7 @@ import './context-menu.js';
 import './screens.js';
 import './apps.js';
 import './theme.js';
+import { onProfileChanged } from './profiles.js';
 import { preloadAudioMixer } from './audio-mixer.js';
 
 async function loadAll() {
@@ -41,6 +42,7 @@ function openEvents() {
   es.onmessage = (e) => {
     const msg = JSON.parse(e.data);
     if (msg.type === 'presets-changed') document.dispatchEvent(new Event('deck:refresh'));
+    else if (msg.type === 'profile-changed') onProfileChanged().finally(() => document.dispatchEvent(new Event('deck:refresh')));
     else if (msg.type === 'states') setTileStates(msg.states);
   };
   return es;

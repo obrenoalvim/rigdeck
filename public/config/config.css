@@ -381,3 +381,6 @@ details.pe-more summary{
     overflow:auto
   }
 }
+.pe-connect{display:flex;flex-wrap:wrap;gap:12px}
+.pe-connect figure{margin:0;width:150px;font-size:11px;color:var(--text-dim);text-align:center;overflow-wrap:anywhere}
+.pe-connect svg{display:block;width:150px;height:150px;border-radius:8px;background:#fff}
