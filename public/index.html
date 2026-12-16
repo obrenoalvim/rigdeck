@@ -60,13 +60,13 @@
     </div>
     <div id="stats" class="stats"></div>
     <div class="header-right">
-      <button class="btn-ghost profile-btn" id="profile-btn" title="Perfis" aria-label="Perfis"><svg class="i" aria-hidden="true"><use href="/icons/lucide.svg#users"/></svg><span id="profile-name" hidden></span></button>
+      <button class="btn-ghost profile-btn" id="profile-btn" title="Perfis" aria-label="Perfis"><svg class="i" aria-hidden="true"><use href="#users"/></svg><span id="profile-name" hidden></span></button>
       <div id="status" class="status">
         <span class="led"></span>
         <span id="status-text" class="sr-only">verificando</span>
       </div>
-      <button class="btn-ghost" id="toggle-fullscreen" title="Tela cheia" aria-label="Tela cheia" hidden><svg class="i" aria-hidden="true"><use href="/icons/lucide.svg#maximize"/></svg></button>
-      <button class="btn-ghost icon-only" id="toggle-edit" title="Configurar" aria-label="Configurar"><svg class="i" aria-hidden="true"><use href="/icons/lucide.svg#settings"/></svg></button>
+      <button class="btn-ghost" id="toggle-fullscreen" title="Tela cheia" aria-label="Tela cheia" hidden><svg class="i" aria-hidden="true"><use href="#maximize"/></svg></button>
+      <button class="btn-ghost icon-only" id="toggle-edit" title="Configurar" aria-label="Configurar"><svg class="i" aria-hidden="true"><use href="#settings"/></svg></button>
     </div>
   </header>
 
@@ -76,17 +76,17 @@
   <div id="grid-dots" class="grid-dots"></div>
 
   <footer id="media-bar" class="media-bar">
-    <button class="media-btn" data-action="PREV" title="Faixa anterior" aria-label="Faixa anterior"><svg class="i" aria-hidden="true"><use href="/icons/lucide.svg#skip-back"/></svg></button>
-    <button class="media-btn" data-action="PLAY_PAUSE" title="Play/Pause" aria-label="Play/Pause"><svg class="i" aria-hidden="true"><use href="/icons/lucide.svg#play"/></svg></button>
-    <button class="media-btn" data-action="NEXT" title="Próxima faixa" aria-label="Próxima faixa"><svg class="i" aria-hidden="true"><use href="/icons/lucide.svg#skip-forward"/></svg></button>
+    <button class="media-btn" data-action="PREV" title="Faixa anterior" aria-label="Faixa anterior"><svg class="i" aria-hidden="true"><use href="#skip-back"/></svg></button>
+    <button class="media-btn" data-action="PLAY_PAUSE" title="Play/Pause" aria-label="Play/Pause"><svg class="i" aria-hidden="true"><use href="#play"/></svg></button>
+    <button class="media-btn" data-action="NEXT" title="Próxima faixa" aria-label="Próxima faixa"><svg class="i" aria-hidden="true"><use href="#skip-forward"/></svg></button>
     <span class="media-sep"></span>
-    <button class="media-btn" data-action="VOLUME_DOWN" title="Volume -" aria-label="Diminuir volume"><svg class="i" aria-hidden="true"><use href="/icons/lucide.svg#volume-1"/></svg></button>
-    <button class="media-btn" data-action="VOLUME_UP" title="Volume +" aria-label="Aumentar volume"><svg class="i" aria-hidden="true"><use href="/icons/lucide.svg#volume-2"/></svg></button>
-    <button class="media-btn" data-action="MUTE" title="Mudo" aria-label="Mudo"><svg class="i" aria-hidden="true"><use href="/icons/lucide.svg#volume-x"/></svg></button>
+    <button class="media-btn" data-action="VOLUME_DOWN" title="Volume -" aria-label="Diminuir volume"><svg class="i" aria-hidden="true"><use href="#volume-1"/></svg></button>
+    <button class="media-btn" data-action="VOLUME_UP" title="Volume +" aria-label="Aumentar volume"><svg class="i" aria-hidden="true"><use href="#volume-2"/></svg></button>
+    <button class="media-btn" data-action="MUTE" title="Mudo" aria-label="Mudo"><svg class="i" aria-hidden="true"><use href="#volume-x"/></svg></button>
     <span class="media-sep"></span>
-    <button class="media-btn" id="open-audio-mixer" title="Mixer de som" aria-label="Mixer de som"><svg class="i" aria-hidden="true"><use href="/icons/lucide.svg#sliders-vertical"/></svg></button>
-    <button class="media-btn" id="open-screens" title="Ver telas do PC" aria-label="Ver telas do PC"><svg class="i" aria-hidden="true"><use href="/icons/lucide.svg#monitor"/></svg></button>
-    <button class="media-btn" id="open-apps" title="Apps abertos" aria-label="Apps abertos"><svg class="i" aria-hidden="true"><use href="/icons/lucide.svg#layout-grid"/></svg></button>
+    <button class="media-btn" id="open-audio-mixer" title="Mixer de som" aria-label="Mixer de som"><svg class="i" aria-hidden="true"><use href="#sliders-vertical"/></svg></button>
+    <button class="media-btn" id="open-screens" title="Ver telas do PC" aria-label="Ver telas do PC"><svg class="i" aria-hidden="true"><use href="#monitor"/></svg></button>
+    <button class="media-btn" id="open-apps" title="Apps abertos" aria-label="Apps abertos"><svg class="i" aria-hidden="true"><use href="#layout-grid"/></svg></button>
   </footer>
 
   <section id="audio-mixer">
@@ -96,11 +96,11 @@
         <button class="btn-ghost" id="audio-mixer-close">FECHAR</button>
       </div>
       <div class="mixer-tabs" role="tablist" aria-label="Seções do mixer">
-        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-canais" aria-controls="mixer-panel-canais" data-tab="canais"><svg class="i" aria-hidden="true"><use href="/icons/lucide.svg#sliders-vertical"/></svg> Canais</button>
-        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-eq" aria-controls="mixer-panel-eq" data-tab="eq"><svg class="i" aria-hidden="true"><use href="/icons/lucide.svg#audio-lines"/></svg> Equalizador</button>
-        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-auto" aria-controls="mixer-panel-auto" data-tab="auto"><svg class="i" aria-hidden="true"><use href="/icons/lucide.svg#gamepad-2"/></svg> Automático</button>
-        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-voz" aria-controls="mixer-panel-voz" data-tab="voz"><svg class="i" aria-hidden="true"><use href="/icons/lucide.svg#mic"/></svg> Voz</button>
-        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-efeitos" aria-controls="mixer-panel-efeitos" data-tab="efeitos"><svg class="i" aria-hidden="true"><use href="/icons/lucide.svg#music"/></svg> Efeitos</button>
+        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-canais" aria-controls="mixer-panel-canais" data-tab="canais"><svg class="i" aria-hidden="true"><use href="#sliders-vertical"/></svg> Canais</button>
+        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-eq" aria-controls="mixer-panel-eq" data-tab="eq"><svg class="i" aria-hidden="true"><use href="#audio-lines"/></svg> Equalizador</button>
+        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-auto" aria-controls="mixer-panel-auto" data-tab="auto"><svg class="i" aria-hidden="true"><use href="#gamepad-2"/></svg> Automático</button>
+        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-voz" aria-controls="mixer-panel-voz" data-tab="voz"><svg class="i" aria-hidden="true"><use href="#mic"/></svg> Voz</button>
+        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-efeitos" aria-controls="mixer-panel-efeitos" data-tab="efeitos"><svg class="i" aria-hidden="true"><use href="#music"/></svg> Efeitos</button>
       </div>
       <div class="mixer-panel" role="tabpanel" id="mixer-panel-canais" aria-labelledby="mixer-tab-canais">
         <div id="audio-devices"></div>

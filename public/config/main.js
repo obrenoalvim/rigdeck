@@ -1,4 +1,5 @@
 import { api } from '../api.js';
+import { loadIcons } from '../icon.js';
 import { pickPrograms, browseDisk } from '../picker.js';
 import { showToast, showActionToast } from '../toast.js';
 import { state, STAT_KEYS } from '../state.js';
@@ -8,6 +9,8 @@ import { renderActions } from './actions.js';
 import { renderInspector } from './inspector.js';
 import { useProfileTheme } from '../theme.js';
 import { loadProfilePrefs, saveStats, statsLocalOnly, setStatsLocalOnly } from '../profile-prefs.js';
+
+loadIcons();
 
 const ui = { presets: [], folderId: null, selectedId: null, monitors: [], obsScenes: [] };
 

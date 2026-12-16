@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { loadIcons } from './icon.js';
 import { state } from './state.js';
 import { showToast } from './toast.js';
 import { renderGrid, pollRunning, setTileStates } from './grid.js';
@@ -24,6 +25,7 @@ document.addEventListener('deck:refresh', () => {
   loadAll().catch((e) => showToast(`Erro atualizando: ${e.message}`, false));
 });
 
+loadIcons();
 loadAll()
   .then(() => setTimeout(preloadAudioMixer, 1500))
   .catch((e) => showToast(`Erro carregando: ${e.message}`, false));
