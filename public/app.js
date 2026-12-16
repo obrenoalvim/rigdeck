@@ -5,7 +5,6 @@ import { renderGrid, pollRunning, setTileStates } from './grid.js';
 import { pingStatus, checkVersion, pollStats } from './status.js';
 import { wireMediaBar } from './media-bar.js';
 import { pollActiveWindow } from './autoswitch.js';
-import { pollNowPlaying } from './now-playing.js';
 import './context-menu.js';
 import './screens.js';
 import './apps.js';
@@ -33,7 +32,6 @@ const polls = [
   [pollStats, 5000],
   [checkVersion, 10000],
   [pollActiveWindow, 4000],
-  [pollNowPlaying, 6000],
   [pollRunning, 4000],
 ];
 let pollTimers = [];
