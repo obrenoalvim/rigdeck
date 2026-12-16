@@ -1,4 +1,6 @@
 import { api } from './api.js';
+import { icon } from './icon.js';
+import { packPages, usedExtent } from './tile-pages.js';
 import { state } from './state.js';
 import { showToast } from './toast.js';
 import { getLastStats } from './status.js';
@@ -21,7 +23,66 @@ export function colorFor(key) {
   return TILE_PALETTE[h % TILE_PALETTE.length];
 }
 
-const PAGE_SIZE = 4;
+const stackedPages = matchMedia('(max-width: 480px) and (min-height: 431px)');
+const rowPages = matchMedia('(max-width: 480px), (max-height: 430px)');
+const DOTS_SPACE = 24;
+const MAX_DOTS = 10;
+const LAYOUTS = {
+  stacked: { minW: 120, maxW: 160, ratio: 1, gap: 16, padX: 16, padY: 14 },
+  row: { minW: 115, maxW: 130, ratio: 1, gap: 8, padX: 16, padY: 14 },
+  desktop: { minW: 130, maxW: 160, ratio: 1.15, gap: 16, padX: 20, padY: 16 },
+};
+let currentLayout = null;
+let lastPlace = null;
+let pendingPage = 0;
+
+function measureLayout() {
+  const mode = stackedPages.matches ? 'stacked' : rowPages.matches ? 'row' : 'desktop';
+  grid.dataset.layout = mode;
+  const { minW, maxW, ratio, gap, padX, padY } = LAYOUTS[mode];
+  const width = grid.clientWidth - 2 * padX;
+  const height = grid.clientHeight - 2 * padY - DOTS_SPACE;
+  const cols = Math.max(1, Math.floor((width + gap) / (minW + gap)));
+  const rows = Math.max(1, Math.floor((height + gap) / (Math.round(minW / ratio) + gap)));
+  const fitW = Math.floor((width - (cols - 1) * gap) / cols);
+  const fitH = Math.floor(((height - (rows - 1) * gap) / rows) * ratio);
+  const tileW = Math.max(60, Math.min(maxW, fitW, fitH));
+  return { mode, cols, rows, tileW, tileH: Math.round(tileW / ratio), gap, padX, padY };
+}
+
+function sameGrid(a, b) {
+  return a && b && a.mode === b.mode && a.cols === b.cols && a.rows === b.rows;
+}
+
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    const next = measureLayout();
+    if (!sameGrid(next, currentLayout)) return renderGrid();
+    grid.style.setProperty('--tile-w', `${next.tileW}px`);
+    grid.style.setProperty('--tile-h', `${next.tileH}px`);
+  }, 150);
+});
+
+function applyLayoutVars(layout) {
+  grid.dataset.layout = layout.mode;
+  grid.style.setProperty('--gap', `${layout.gap}px`);
+  grid.style.setProperty('--pad', `${layout.padY}px ${layout.padX}px`);
+  grid.style.setProperty('--cols', layout.cols);
+  grid.style.setProperty('--rows', layout.rows);
+  grid.style.setProperty('--tile-w', `${layout.tileW}px`);
+  grid.style.setProperty('--tile-h', `${layout.tileH}px`);
+}
+
+let wheelLock = 0;
+grid.addEventListener('wheel', (e) => {
+  if (grid.scrollWidth <= grid.clientWidth + 1 || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+  e.preventDefault();
+  if (Date.now() < wheelLock) return;
+  wheelLock = Date.now() + 450;
+  grid.scrollBy({ left: Math.sign(e.deltaY) * grid.clientWidth, behavior: 'smooth' });
+}, { passive: false });
 
 document.fonts?.ready?.then(() => {
   if (grid.scrollLeft > 0 && grid.scrollLeft < 100) grid.scrollLeft = 0;
@@ -79,7 +140,8 @@ function buildFolderTile(folder, i, childCount) {
     iconWrap.append(customIconImg(folder.iconImage));
   } else {
     iconWrap.className = 'icon-wrap fallback';
-    iconWrap.textContent = folder.icon || '📁';
+    if (folder.icon) iconWrap.textContent = folder.icon;
+    else iconWrap.append(icon('folder'));
   }
 
   const label = document.createElement('span');
@@ -116,7 +178,8 @@ function buildFsFolderTile(item, i) {
     iconWrap.append(customIconImg(item.iconImage));
   } else {
     iconWrap.className = 'icon-wrap fallback';
-    iconWrap.textContent = item.icon || '💾';
+    if (item.icon) iconWrap.textContent = item.icon;
+    else iconWrap.append(icon('hard-drive'));
   }
 
   const label = document.createElement('span');
@@ -476,21 +539,48 @@ function buildTile(preset, i) {
 }
 
 function paginate(tiles) {
-  const pageCount = Math.ceil(tiles.length / PAGE_SIZE) || 1;
+  currentLayout = measureLayout();
+  applyLayoutVars(currentLayout);
+  const pages = packPages(tiles.map((tile) => tile.dataset.size), currentLayout.cols, currentLayout.rows);
+  const pageCount = pages.length || 1;
+  if (pages.length === 1) {
+    const used = usedExtent(pages[0]);
+    grid.style.setProperty('--cols', used.cols);
+    grid.style.setProperty('--rows', used.rows);
+  }
 
-  for (let p = 0; p < pageCount; p++) {
+  for (const placed of pages.length ? pages : [[]]) {
     const page = document.createElement('div');
     page.className = 'grid-page';
-    tiles.slice(p * PAGE_SIZE, p * PAGE_SIZE + PAGE_SIZE).forEach((tile) => page.appendChild(tile));
+    for (const { index, w, h } of placed) {
+      const tile = tiles[index];
+      tile.dataset.shape = `${w}x${h}`;
+      tile.style.gridColumn = `span ${w}`;
+      tile.style.gridRow = `span ${h}`;
+      page.appendChild(tile);
+    }
     grid.appendChild(page);
   }
 
-  grid.scrollLeft = 0;
+  const startPage = Math.min(pendingPage, pageCount - 1);
+  grid.scrollLeft = startPage * grid.clientWidth;
 
-  if (pageCount > 1) {
+  if (pageCount > MAX_DOTS) {
+    const counter = document.createElement('span');
+    counter.className = 'page-count';
+    counter.setAttribute('aria-live', 'polite');
+    counter.textContent = `${startPage + 1} / ${pageCount}`;
+    gridDots.appendChild(counter);
+    grid.onscroll = () => {
+      counter.textContent = `${Math.round(grid.scrollLeft / grid.clientWidth) + 1} / ${pageCount}`;
+    };
+  } else if (pageCount > 1) {
     for (let p = 0; p < pageCount; p++) {
-      const dot = document.createElement('span');
-      dot.className = 'dot' + (p === 0 ? ' active' : '');
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'dot' + (p === startPage ? ' active' : '');
+      dot.setAttribute('aria-label', `Página ${p + 1} de ${pageCount}`);
+      dot.onclick = () => grid.scrollTo({ left: p * grid.clientWidth, behavior: 'smooth' });
       gridDots.appendChild(dot);
     }
     grid.onscroll = () => {
@@ -520,6 +610,9 @@ async function renderFsLevel() {
 }
 
 export async function renderGrid() {
+  const place = `${state.currentFolderId}|${state.currentFsPath}`;
+  pendingPage = place === lastPlace && grid.clientWidth ? Math.round(grid.scrollLeft / grid.clientWidth) : 0;
+  lastPlace = place;
   grid.innerHTML = '';
   gridDots.innerHTML = '';
 

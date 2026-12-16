@@ -1,4 +1,9 @@
 import { iconSrcFor } from '../picker.js';
+import { icon as glyph } from '../icon.js';
+import { slotCost } from '../tile-pages.js';
+import { ACTIONS } from './catalog.js';
+
+const WIDGET_GLYPHS = new Map(ACTIONS.filter((a) => a.id.startsWith('widget-')).map((a) => [a.id.slice(7), a.glyph]));
 
 export const KEYS_PER_PAGE = 15;
 
@@ -30,9 +35,11 @@ export function buildKeyFace(preset) {
   } else if (preset.icon) {
     icon.textContent = preset.icon;
   } else if (preset.kind === 'folder') {
-    icon.textContent = '\u{1F4C1}';
+    icon.append(glyph('folder'));
   } else if (preset.kind === 'fs-folder') {
-    icon.textContent = '\u{1F4BE}';
+    icon.append(glyph('hard-drive'));
+  } else if (preset.kind === 'widget' && WIDGET_GLYPHS.has(preset.widget?.type)) {
+    icon.append(glyph(WIDGET_GLYPHS.get(preset.widget.type)));
   } else {
     let src = null;
     for (const step of preset.steps || []) {
@@ -104,6 +111,7 @@ function keyButton(item, { selectedId, onSelect, onOpenFolder, onDropAction, onM
   btn.style.cssText = face.style.cssText;
   while (face.firstChild) btn.append(face.firstChild);
   btn.dataset.id = item.id;
+  if (item.size) btn.dataset.size = item.size;
   btn.setAttribute('aria-label', item.name);
   if (item.id === selectedId) btn.classList.add('selected');
   btn.onclick = () => onSelect(item.id);
@@ -120,8 +128,8 @@ export function renderKeys(root, { presets, folderId, selectedId, onSelect, onOp
   const items = presets.filter((p) => (p.parentId || null) === folderId);
   root.replaceChildren();
   for (const item of items) root.append(keyButton(item, { selectedId, onSelect, onOpenFolder, onDropAction, onMove }));
-  let count = items.length;
-  const total = Math.ceil((items.length + 1) / KEYS_PER_PAGE) * KEYS_PER_PAGE;
+  let count = items.reduce((used, item) => used + slotCost(item.size, true), 0);
+  const total = Math.ceil((count + 1) / KEYS_PER_PAGE) * KEYS_PER_PAGE;
   while (count < total) {
     const empty = document.createElement('button');
     empty.type = 'button';

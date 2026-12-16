@@ -32,6 +32,7 @@ export const OBS_ACTIONS = [
 export const ACTIONS = [
   {
     id: 'program',
+    glyph: 'rocket',
     label: 'Programa ou jogo',
     icon: '🚀',
     category: 'Abrir',
@@ -44,6 +45,7 @@ export const ACTIONS = [
   },
   {
     id: 'site',
+    glyph: 'globe',
     label: 'Site',
     icon: '🌐',
     category: 'Abrir',
@@ -55,6 +57,7 @@ export const ACTIONS = [
   },
   {
     id: 'disk-folder',
+    glyph: 'hard-drive',
     label: 'Pasta do disco',
     icon: '💾',
     category: 'Abrir',
@@ -71,6 +74,7 @@ export const ACTIONS = [
   },
   {
     id: 'play-pause',
+    glyph: 'play',
     label: 'Play/Pause',
     icon: '⏯️',
     category: 'Mídia',
@@ -78,6 +82,7 @@ export const ACTIONS = [
   },
   {
     id: 'next',
+    glyph: 'skip-forward',
     label: 'Próxima faixa',
     icon: '⏭️',
     category: 'Mídia',
@@ -85,6 +90,7 @@ export const ACTIONS = [
   },
   {
     id: 'prev',
+    glyph: 'skip-back',
     label: 'Faixa anterior',
     icon: '⏮️',
     category: 'Mídia',
@@ -92,6 +98,7 @@ export const ACTIONS = [
   },
   {
     id: 'volume-up',
+    glyph: 'volume-2',
     label: 'Volume +',
     icon: '🔊',
     category: 'Mídia',
@@ -99,6 +106,7 @@ export const ACTIONS = [
   },
   {
     id: 'volume-down',
+    glyph: 'volume-1',
     label: 'Volume -',
     icon: '🔉',
     category: 'Mídia',
@@ -106,6 +114,7 @@ export const ACTIONS = [
   },
   {
     id: 'mute',
+    glyph: 'volume-x',
     label: 'Mudo',
     icon: '🔇',
     category: 'Mídia',
@@ -113,6 +122,7 @@ export const ACTIONS = [
   },
   {
     id: 'hotkey',
+    glyph: 'keyboard',
     label: 'Tecla',
     icon: '⌨️',
     category: 'Sistema',
@@ -120,6 +130,7 @@ export const ACTIONS = [
   },
   {
     id: 'command',
+    glyph: 'terminal',
     label: 'Comando',
     icon: '💻',
     category: 'Sistema',
@@ -127,6 +138,7 @@ export const ACTIONS = [
   },
   {
     id: 'sound',
+    glyph: 'bell',
     label: 'Tocar som',
     icon: '🔔',
     category: 'Sistema',
@@ -134,6 +146,7 @@ export const ACTIONS = [
   },
   {
     id: 'multi',
+    glyph: 'layers',
     label: 'Multi ação',
     icon: '🧩',
     category: 'Sistema',
@@ -141,6 +154,7 @@ export const ACTIONS = [
   },
   {
     id: 'obs-scene',
+    glyph: 'clapperboard',
     label: 'Trocar cena',
     icon: '🎬',
     category: 'OBS',
@@ -148,6 +162,7 @@ export const ACTIONS = [
   },
   {
     id: 'obs-mic',
+    glyph: 'mic-off',
     label: 'Mudo do mic',
     icon: '🎙️',
     category: 'OBS',
@@ -163,6 +178,7 @@ export const ACTIONS = [
   },
   {
     id: 'obs-record',
+    glyph: 'circle-dot',
     label: 'Gravar',
     icon: '⏺️',
     category: 'OBS',
@@ -177,6 +193,7 @@ export const ACTIONS = [
   },
   {
     id: 'obs-stream',
+    glyph: 'radio',
     label: 'Ao vivo',
     icon: '📡',
     category: 'OBS',
@@ -191,6 +208,7 @@ export const ACTIONS = [
   },
   {
     id: 'folder',
+    glyph: 'folder',
     label: 'Pasta',
     icon: '📁',
     category: 'Organizar',
@@ -198,6 +216,7 @@ export const ACTIONS = [
   },
   {
     id: 'widget-stopwatch',
+    glyph: 'timer',
     label: 'Cronômetro',
     icon: '⏱️',
     category: 'Widgets',
@@ -205,6 +224,7 @@ export const ACTIONS = [
   },
   {
     id: 'widget-timer',
+    glyph: 'hourglass',
     label: 'Timer',
     icon: '⏲️',
     category: 'Widgets',
@@ -212,6 +232,7 @@ export const ACTIONS = [
   },
   {
     id: 'widget-pomodoro',
+    glyph: 'alarm-clock',
     label: 'Pomodoro',
     icon: '🍅',
     category: 'Widgets',
@@ -219,6 +240,7 @@ export const ACTIONS = [
   },
   {
     id: 'widget-games',
+    glyph: 'gamepad-2',
     label: 'Jogos',
     icon: '🎮',
     category: 'Widgets',
@@ -226,6 +248,7 @@ export const ACTIONS = [
   },
   {
     id: 'widget-cs2',
+    glyph: 'crosshair',
     label: 'CS2',
     icon: '💣',
     category: 'Widgets',
@@ -233,6 +256,7 @@ export const ACTIONS = [
   },
   {
     id: 'widget-mic',
+    glyph: 'mic',
     label: 'Microfone',
     icon: '🎙️',
     category: 'Widgets',
@@ -240,6 +264,7 @@ export const ACTIONS = [
   },
   {
     id: 'widget-weather',
+    glyph: 'cloud-sun',
     label: 'Clima',
     icon: '🌤️',
     category: 'Widgets',
@@ -247,6 +272,7 @@ export const ACTIONS = [
   },
   {
     id: 'widget-network',
+    glyph: 'wifi',
     label: 'Rede',
     icon: '📶',
     category: 'Widgets',
@@ -254,6 +280,7 @@ export const ACTIONS = [
   },
   {
     id: 'widget-music',
+    glyph: 'music',
     label: 'Música',
     icon: '🎵',
     category: 'Widgets',
@@ -261,6 +288,7 @@ export const ACTIONS = [
   },
   {
     id: 'widget-output',
+    glyph: 'speaker',
     label: 'Saída de som',
     icon: '🔈',
     category: 'Widgets',

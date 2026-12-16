@@ -1,4 +1,5 @@
 import { CATEGORIES, searchActions } from './catalog.js';
+import { icon } from '../icon.js';
 
 export function renderActions(listEl, searchEl, onPick) {
   function draw() {
@@ -19,13 +20,12 @@ export function renderActions(listEl, searchEl, onPick) {
         b.className = 'pe-action';
         b.draggable = true;
         b.dataset.id = action.id;
-        const icon = document.createElement('span');
-        icon.className = 'pe-action-icon';
-        icon.setAttribute('aria-hidden', 'true');
-        icon.textContent = action.icon;
+        const glyph = document.createElement('span');
+        glyph.className = 'pe-action-icon';
+        glyph.append(icon(action.glyph));
         const label = document.createElement('span');
         label.textContent = action.label;
-        b.appendChild(icon);
+        b.appendChild(glyph);
         b.appendChild(label);
         b.addEventListener('click', () => onPick(action));
         b.addEventListener('dragstart', (e) => {

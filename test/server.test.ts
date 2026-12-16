@@ -119,6 +119,14 @@ test('PUT /api/presets/:id com stateSource desconhecido da 400', async () => {
   assert.strictEqual(res.status, 400);
 });
 
+test('PUT /api/presets/:id aceita size conhecido e recusa desconhecido', async () => {
+  const list = await (await api('/api/presets')).json();
+  const ok = await api(`/api/presets/${list[0].id}`, { method: 'PUT', body: JSON.stringify({ size: '2x2' }) });
+  assert.strictEqual(ok.status, 200);
+  const bad = await api(`/api/presets/${list[0].id}`, { method: 'PUT', body: JSON.stringify({ size: '3x3' }) });
+  assert.strictEqual(bad.status, 400);
+});
+
 test('PUT /api/presets/:id com iconImage fora de data:image da 400', async () => {
   const list = await (await api('/api/presets')).json();
   const res = await api(`/api/presets/${list[0].id}`, {

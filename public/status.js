@@ -16,9 +16,11 @@ export async function pingStatus() {
     await api('/version');
     statusEl.className = 'status online';
     statusText.textContent = 'online';
+    statusEl.title = 'Servidor online';
   } catch {
     statusEl.className = 'status offline';
     statusText.textContent = 'offline';
+    statusEl.title = 'Servidor offline';
   }
 }
 
@@ -39,14 +41,15 @@ function statLevel(pct) {
   return 'ok';
 }
 
-function statMini(label, pct, valueText, extraClass = '', stale = false) {
+function statMini({ label, short = label, pct, value, shortValue = value, extraClass = '', stale = false }) {
   const el = document.createElement('div');
   const level = stale ? 'stale' : statLevel(pct);
   el.className = `stat-mini ${level} ${extraClass}`.trim();
+  el.title = `${label} ${value}`;
   el.innerHTML = `
-    <span class="stat-mini-label">${label}</span>
+    <span class="stat-mini-label"><span class="full">${label}</span><span class="short">${short}</span></span>
     <span class="stat-mini-bar"><span class="stat-mini-fill" style="width:${Math.min(pct, 100)}%"></span></span>
-    <span class="stat-mini-val">${valueText}</span>
+    <span class="stat-mini-val"><span class="full">${value}</span><span class="short">${shortValue}</span></span>
   `;
   return el;
 }
@@ -61,15 +64,15 @@ function claude5hLabel(claude) {
 function buildStatTiles(s) {
   const stale = !!s.claude?.claudeStale;
   return {
-    cpu: statMini('CPU', s.cpuPercent, `${s.cpuPercent}%`),
-    ram: statMini('RAM', s.ramPercent, `${s.ramUsedGB}/${s.ramTotalGB}GB`),
-    disk: statMini('DISCO', s.diskPercent, `${s.diskFreeGB}GB livre`, 'disk'),
+    cpu: statMini({ label: 'CPU', pct: s.cpuPercent, value: `${s.cpuPercent}%` }),
+    ram: statMini({ label: 'RAM', pct: s.ramPercent, value: `${s.ramUsedGB}/${s.ramTotalGB}GB`, shortValue: `${Math.round(s.ramPercent)}%` }),
+    disk: statMini({ label: 'DISCO', pct: s.diskPercent, value: `${s.diskFreeGB}GB livre`, shortValue: `${s.diskFreeGB}G`, extraClass: 'disk' }),
     claude5h: s.claude
-      ? statMini(claude5hLabel(s.claude), s.claude.claudePercent, `${s.claude.claudePercent}%`, 'claude', stale)
+      ? statMini({ label: claude5hLabel(s.claude), short: '5H', pct: s.claude.claudePercent, value: `${s.claude.claudePercent}%`, extraClass: 'claude', stale })
       : null,
     claudeWeek:
       s.claude && s.claude.claudeWeeklyPercent !== null
-        ? statMini('CLAUDE SEM', s.claude.claudeWeeklyPercent, `${s.claude.claudeWeeklyPercent}%`, 'claude', stale)
+        ? statMini({ label: 'CLAUDE SEM', short: 'SEM', pct: s.claude.claudeWeeklyPercent, value: `${s.claude.claudeWeeklyPercent}%`, extraClass: 'claude', stale })
         : null,
   };
 }

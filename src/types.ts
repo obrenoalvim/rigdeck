@@ -35,6 +35,9 @@ export interface Sound {
 export const WIDGET_TYPES = ['stopwatch', 'timer', 'pomodoro', 'games', 'mic', 'weather', 'network', 'music', 'cs2', 'output'];
 
 export const STATE_SOURCES = ['obs-mic', 'obs-record', 'obs-stream', 'mic-muted', 'master-muted'] as const;
+
+export const TILE_SIZES = ['1x1', '2x1', '2x2'] as const;
+export type TileSize = (typeof TILE_SIZES)[number];
 export type StateSource = (typeof STATE_SOURCES)[number];
 
 export interface Preset {
@@ -56,6 +59,7 @@ export interface Preset {
   bgColor?: string | null;
   titlePos?: 'bottom' | 'top' | 'hidden';
   liveSource?: 'cpu' | 'ram' | 'disk' | 'clock' | null;
+  size?: TileSize;
 }
 
 export interface Monitor {

@@ -26,6 +26,24 @@ function faceParts(face) {
   return { value: face.children[0], sub: face.children[1] };
 }
 
+function tileSize(face) {
+  const tile = face.closest('.widget-tile');
+  return tile?.dataset.shape ?? tile?.dataset.size ?? '1x1';
+}
+
+function tileExtra(face, className, wanted) {
+  let node = face.querySelector(`:scope > .${className.split(' ').pop()}`);
+  if (!wanted) {
+    node?.remove();
+    return null;
+  }
+  if (!node) {
+    node = el('div', className);
+    face.append(node);
+  }
+  return node;
+}
+
 function tileFaces(type) {
   return [...document.querySelectorAll(`.widget-tile[data-widget-type="${type}"] .widget-face`)];
 }
@@ -120,11 +138,30 @@ const weatherPath = (city) => `/widgets/weather?city=${encodeURIComponent(city)}
 const weatherByCity = new Map();
 const weatherLoading = new Set();
 
+function hourItem(h) {
+  const item = el('div', 'weather-hour');
+  item.append(
+    el('span', 'weather-hour-time', hourLabel(h.time)),
+    el('span', 'weather-hour-icon', weatherInfo(h.code, isDayAt(h.time)).emoji),
+    el('span', 'weather-hour-temp', `${Math.round(h.temp)}°`)
+  );
+  return item;
+}
+
+function tomorrowText(next) {
+  return `Amanhã: ${Math.round(next.max)}° / ${Math.round(next.min)}° ${weatherInfo(next.code).emoji}`;
+}
+
 function paintWeatherTile(face, weather) {
   const { value, sub } = faceParts(face);
   setText(sub, face.dataset.city);
+  const size = tileSize(face);
+  const strip = tileExtra(face, 'weather-hours tile-hours', Boolean(weather) && size !== '1x1');
+  const tomorrow = tileExtra(face, 'widget-sub tile-tomorrow', Boolean(weather) && size === '2x2');
   if (!weather) return setText(value, 'Sem dados');
   setText(value, `${Math.round(weather.current.temp)}° ${weatherInfo(weather.current.code, weather.current.isDay).emoji}`);
+  strip?.replaceChildren(...weather.hours.slice(0, size === '2x2' ? 6 : 4).map(hourItem));
+  if (tomorrow) setText(tomorrow, tomorrowText(weather.tomorrow));
 }
 
 function paintWeatherFaces(city) {
@@ -171,19 +208,8 @@ function openWeatherPanel(host, preset) {
       return;
     }
     current.textContent = `${Math.round(weather.current.temp)}° ${weatherInfo(weather.current.code, weather.current.isDay).emoji}`;
-    strip.replaceChildren(
-      ...weather.hours.slice(0, WEATHER_HOURS).map((h) => {
-        const item = el('div', 'weather-hour');
-        item.append(
-          el('span', 'weather-hour-time', hourLabel(h.time)),
-          el('span', 'weather-hour-icon', weatherInfo(h.code, isDayAt(h.time)).emoji),
-          el('span', 'weather-hour-temp', `${Math.round(h.temp)}°`)
-        );
-        return item;
-      })
-    );
-    const next = weather.tomorrow;
-    tomorrow.textContent = `Amanhã: ${Math.round(next.max)}° / ${Math.round(next.min)}° ${weatherInfo(next.code).emoji}`;
+    strip.replaceChildren(...weather.hours.slice(0, WEATHER_HOURS).map(hourItem));
+    tomorrow.textContent = tomorrowText(weather.tomorrow);
   };
 
   const change = el('button', 'btn-ghost small', 'TROCAR CIDADE');
@@ -235,10 +261,17 @@ registerWidget({
   openPanel: openWeatherPanel,
 });
 
+function wifiText(net) {
+  if (net.ssid == null) return 'Cabo';
+  return [net.ssid, net.signal != null && `${net.signal}%`].filter(Boolean).join(' · ');
+}
+
 function paintNetwork(face, net) {
   const { value, sub } = faceParts(face);
   setText(value, `↓ ${formatBps(net.downBps)}`);
   setText(sub, `↑ ${formatBps(net.upBps)}`);
+  const wifi = tileExtra(face, 'widget-sub tile-wifi', tileSize(face) !== '1x1');
+  if (wifi) setText(wifi, wifiText(net));
 }
 
 function openNetworkPanel(host) {
@@ -251,8 +284,7 @@ function openNetworkPanel(host) {
   const show = (net) => {
     setText(down, `↓ ${formatBps(net.downBps)}`);
     setText(up, `↑ ${formatBps(net.upBps)}`);
-    if (net.ssid == null) return setText(wifi, 'Cabo');
-    setText(wifi, [net.ssid, net.signal != null && `${net.signal}%`].filter(Boolean).join(' · '));
+    setText(wifi, wifiText(net));
   };
   const refresh = () => {
     if (document.hidden) return;
@@ -295,10 +327,13 @@ function coverImg(className) {
 }
 
 function paintMusic(face, np) {
+  face.classList.add('widget-music');
   if (!face.firstElementChild) face.append(coverImg('music-tile-cover'), el('span', 'music-tile-title'));
   const [img, title] = face.children;
   setCover(img, np);
   setText(title, np?.title || 'Nada tocando');
+  const artist = tileExtra(face, 'widget-sub tile-artist', tileSize(face) !== '1x1');
+  if (artist) setText(artist, np?.title ? (np.artist ?? '') : '');
 }
 
 function openMusicPanel(host) {

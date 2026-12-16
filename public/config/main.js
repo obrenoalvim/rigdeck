@@ -158,7 +158,12 @@ function draw() {
     presets: ui.presets,
     folderId: ui.folderId,
     selectedId: ui.selectedId,
-    onSelect: (id) => { ui.selectedId = id; draw(); },
+    onSelect: (id) => {
+      ui.selectedId = id;
+      draw();
+      const top = inspector.getBoundingClientRect().top;
+      if (top < 0 || top > innerHeight * 0.6) inspector.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
     onOpenFolder: openFolder,
     onEmpty: openActions,
     onDropAction: (id) => addAction(ACTION_BY_ID.get(id)),

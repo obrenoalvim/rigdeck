@@ -74,6 +74,7 @@ export function buildWidgetTile(preset, i) {
   btn.className = 'tile widget-tile';
   btn.dataset.presetId = preset.id;
   btn.dataset.widgetType = type;
+  btn.dataset.size = preset.size ?? '1x1';
   btn.style.setProperty('--i', i);
   btn.style.setProperty('--tile-accent', colorFor(preset.id || preset.name));
 

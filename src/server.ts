@@ -38,7 +38,7 @@ import { groupGames } from './lib/games.js';
 import { parseWlan, rates, type NetSample } from './lib/network.js';
 import { getWeather } from './lib/weather.js';
 import { applyGsi, cfgText, EMPTY_CS2, libraryPathsOf, type Cs2State, type Cs2Payload } from './lib/cs2.js';
-import { STATE_SOURCES, WIDGET_TYPES, type Monitor, type Preset, type Program, type Sound } from './types.js';
+import { STATE_SOURCES, TILE_SIZES, WIDGET_TYPES, type Monitor, type Preset, type Program, type Sound } from './types.js';
 import { readStates, sameStates, usedSources } from './lib/states.js';
 import { startDeckHotkey } from './lib/deck-window.js';
 
@@ -171,6 +171,7 @@ function fsFolderPathError(body: Partial<Preset>): string | null {
   if (body.kind === 'widget' && !WIDGET_TYPES.includes(body.widget?.type ?? '')) return 'widget desconhecido';
   if (body.stateSource && !(STATE_SOURCES as readonly string[]).includes(body.stateSource)) return 'estado desconhecido';
   if (body.iconImage && (!body.iconImage.startsWith('data:image/') || body.iconImage.length > 200000)) return 'imagem inválida';
+  if (body.size !== undefined && !(TILE_SIZES as readonly string[]).includes(body.size)) return 'tamanho inválido';
   if (body.kind !== 'fs-folder') return null;
   const p = body.path;
   if (!p || !fs.existsSync(p) || !fs.statSync(p).isDirectory()) {

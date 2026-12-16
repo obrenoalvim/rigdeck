@@ -1,4 +1,5 @@
 import { STEP_KEYS, OBS_ACTIONS } from './catalog.js';
+import { icon } from '../icon.js';
 
 export const STEP_TYPES = [
   ['launch', 'Abrir programa ou site'],
@@ -37,7 +38,7 @@ export function renderSteps(container, steps, onChange, ctx) {
     const up = document.createElement('button');
     up.type = 'button';
     up.className = 'icon-btn';
-    up.textContent = '\u2191';
+    up.append(icon('arrow-up'));
     up.setAttribute('aria-label', 'Subir passo');
     up.disabled = i === 0;
     up.addEventListener('click', () => {
@@ -51,7 +52,7 @@ export function renderSteps(container, steps, onChange, ctx) {
     const down = document.createElement('button');
     down.type = 'button';
     down.className = 'icon-btn';
-    down.textContent = '\u2193';
+    down.append(icon('arrow-down'));
     down.setAttribute('aria-label', 'Descer passo');
     down.disabled = i === steps.length - 1;
     down.addEventListener('click', () => {
@@ -65,7 +66,7 @@ export function renderSteps(container, steps, onChange, ctx) {
     const rem = document.createElement('button');
     rem.type = 'button';
     rem.className = 'icon-btn';
-    rem.textContent = '\u00d7';
+    rem.append(icon('x'));
     rem.setAttribute('aria-label', 'Remover passo');
     rem.addEventListener('click', () => {
       const next = steps.slice();
@@ -103,7 +104,7 @@ export function renderSteps(container, steps, onChange, ctx) {
       const pick = document.createElement('button');
       pick.type = 'button';
       pick.className = 'btn-ghost small';
-      pick.textContent = '\ud83d\udd0d Escolher';
+      pick.append(icon('search'), ' Escolher');
       pick.addEventListener('click', async () => {
         const chosen = await ctx.pickProgram();
         if (!chosen) return;

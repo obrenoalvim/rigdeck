@@ -1,6 +1,7 @@
 import { describePreset } from './catalog.js';
 import { buildKeyFace } from './canvas.js';
 import { renderSteps } from './step-fields.js';
+import { icon } from '../icon.js';
 
 let lastVariant = 'single';
 let lastId = null;
@@ -60,7 +61,7 @@ export function renderInspector(root, preset, ctx) {
   const del = document.createElement('button');
   del.type = 'button';
   del.className = 'icon-btn pe-danger';
-  del.textContent = '\u{1F5D1}';
+  del.append(icon('trash-2'));
   del.setAttribute('aria-label', 'Apagar tecla');
   del.addEventListener('click', () => ctx.remove());
   head.appendChild(del);
@@ -87,7 +88,7 @@ export function renderInspector(root, preset, ctx) {
 
   const imgLabel = document.createElement('label');
   imgLabel.className = 'btn-ghost small';
-  imgLabel.textContent = '\u{1F5BC}️ Imagem';
+  imgLabel.append(icon('image'), ' Imagem');
   const fileIn = document.createElement('input');
   fileIn.type = 'file';
   fileIn.accept = 'image/*';
@@ -213,6 +214,19 @@ export function renderInspector(root, preset, ctx) {
     hint.className = 'pe-hint';
     hint.textContent = describePreset(preset) + '. Configure no próprio deck.';
     secB.appendChild(hint);
+    const sizeRow = document.createElement('div');
+    sizeRow.className = 'pe-row';
+    const sizeLabel = document.createElement('span');
+    sizeLabel.textContent = 'Tamanho';
+    sizeRow.appendChild(sizeLabel);
+    const sizeSeg = document.createElement('div');
+    sizeSeg.className = 'pe-seg';
+    const curSize = preset.size || '1x1';
+    segButton(sizeSeg, 'Pequeno', '1x1', curSize, (value) => ctx.save({ size: value }));
+    segButton(sizeSeg, 'Largo', '2x1', curSize, (value) => ctx.save({ size: value }));
+    segButton(sizeSeg, 'Grande', '2x2', curSize, (value) => ctx.save({ size: value }));
+    sizeRow.appendChild(sizeSeg);
+    secB.appendChild(sizeRow);
   } else {
     const variantSeg = document.createElement('div');
     variantSeg.className = 'pe-seg';
