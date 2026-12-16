@@ -1,6 +1,7 @@
 import { api } from './api.js';
 import { icon } from './icon.js';
 import { packPages, usedExtent } from './tile-pages.js';
+import { addResizeHandle, enableTileResize } from './tile-resize.js';
 import { state } from './state.js';
 import { showToast } from './toast.js';
 import { getLastStats } from './status.js';
@@ -558,6 +559,7 @@ function paginate(tiles) {
       tile.dataset.shape = `${w}x${h}`;
       tile.style.gridColumn = `span ${w}`;
       tile.style.gridRow = `span ${h}`;
+      if (tile.classList.contains('widget-tile')) addResizeHandle(tile);
       page.appendChild(tile);
     }
     grid.appendChild(page);
@@ -610,10 +612,39 @@ async function renderFsLevel() {
   paginate(tiles);
 }
 
-export async function renderGrid() {
+function tileRects() {
+  return new Map([...grid.querySelectorAll('.tile[data-preset-id]')].map((t) => [t.dataset.presetId, t.getBoundingClientRect()]));
+}
+
+function slideFrom(before) {
+  const view = grid.getBoundingClientRect();
+  for (const tile of grid.querySelectorAll('.tile[data-preset-id]')) {
+    const now = tile.getBoundingClientRect();
+    if (now.right < view.left || now.left > view.right) continue;
+    const was = before.get(tile.dataset.presetId);
+    if (!was) {
+      tile.animate([{ opacity: 0, transform: 'scale(0.9)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
+      continue;
+    }
+    const dx = was.left - now.left;
+    const dy = was.top - now.top;
+    const sx = was.width / now.width;
+    const sy = was.height / now.height;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01) continue;
+    tile.animate(
+      [{ transformOrigin: 'top left', transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` }, { transformOrigin: 'top left', transform: 'none' }],
+      { duration: 280, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
+    );
+  }
+}
+
+export async function renderGrid({ animate = false } = {}) {
   const place = `${state.currentFolderId}|${state.currentFsPath}`;
-  pendingPage = place === lastPlace && grid.clientWidth ? Math.round(grid.scrollLeft / grid.clientWidth) : 0;
+  const samePlace = place === lastPlace;
+  pendingPage = samePlace && grid.clientWidth ? Math.round(grid.scrollLeft / grid.clientWidth) : 0;
   lastPlace = place;
+  grid.classList.toggle('settled', samePlace);
+  const before = animate && samePlace ? tileRects() : null;
   grid.innerHTML = '';
   gridDots.innerHTML = '';
 
@@ -656,6 +687,7 @@ export async function renderGrid() {
   applyRunning();
   applyStates();
   refreshLiveTiles();
+  if (before) slideFrom(before);
 }
 
 let runningIds = new Set();
@@ -757,6 +789,24 @@ async function killPresetAction(id, btn) {
     showToast(`PC OFFLINE OU ERRO: ${e.message}`, false);
   }
 }
+
+export const resizeTile = enableTileResize(grid, {
+  metrics: () => ({ tileW: currentLayout.tileW, tileH: currentLayout.tileH, gap: currentLayout.gap, maxRows: currentLayout.rows }),
+  onResize: async (id, size) => {
+    const preset = state.presets.find((p) => p.id === id);
+    if (!preset) return;
+    const previous = preset.size;
+    preset.size = size;
+    renderGrid({ animate: true });
+    try {
+      await api(`/presets/${id}`, { method: 'PUT', body: JSON.stringify({ size }) });
+    } catch (e) {
+      preset.size = previous;
+      renderGrid({ animate: true });
+      showToast(`Erro mudando o tamanho: ${e.message}`, false);
+    }
+  },
+});
 
 enableTileDrag(grid, {
   getParentId: () => state.currentFolderId,

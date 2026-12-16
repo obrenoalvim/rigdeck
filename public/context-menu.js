@@ -4,6 +4,7 @@ import { showToast } from './toast.js';
 import { createMany } from './editor.js';
 import { confirmDialog } from './confirm.js';
 import { otherProfiles, copyToProfile } from './profiles.js';
+import { resizeTile } from './grid.js';
 
 let menuEl = null;
 
@@ -28,6 +29,7 @@ function itemsFor(tile) {
     [isFolder ? '↳ Abrir' : '▶ Executar', () => tile.click()],
     ['✎ Editar…', () => { location.href = '/config/?id=' + preset.id; }],
     [preset.pinned ? '☆ Desafixar' : '★ Fixar na primeira página', () => api(`/presets/${preset.id}`, { method: 'PUT', body: JSON.stringify({ pinned: !preset.pinned }) }).then(refresh)],
+    ...(preset.kind === 'widget' ? [['⤡ Redimensionar', () => resizeTile(tile)]] : []),
     ['⧉ Duplicar', () => duplicate(preset)],
     ...(otherProfiles().length ? [['⇄ Copiar para outro perfil…', () => copyToProfile(preset)]] : []),
     'sep',
