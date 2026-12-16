@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Music widget controls: previous, play/pause and next on the Wide and Large
+  sizes, plus a time bar on the Large size that you can tap to jump
+  (`POST /api/media/seek`). The reported position now accounts for the time
+  since Windows last updated it.
+- Status bar choice and default weather city are saved in the profile and
+  follow every device, with a "Só neste aparelho" option for the status bar
+  (`GET/PUT /api/profiles/prefs`).
 - Profiles: separate sets of buttons, each with its own theme, switched for
   every device at once (`/api/profiles`). A button or folder can be copied to
   another profile from the deck's right-click menu.
@@ -63,6 +70,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   tiles (CPU/RAM/disk/Claude) show.
 
 ### Changed
+- A step that is not fullscreen keeps the program's own window size: it is
+  restored if minimized and only moved, centered, when it is on a different
+  monitor. Before, the window was stretched to the whole monitor.
 - Buttons are added only in the editor. The deck's right-click menu now has a single "Adicionar botão…" entry, and the editor's "Programa ou jogo" lets you pick several programs at once and uses the native Windows folder dialog on the PC.
 - The sound mixer loads in the background after the deck opens, so its tabs show up right away.
 - Button editor redesigned like the Stream Deck app: keys on the left, searchable action list, properties of the selected key, autosave. Opens at `/config/` from the ⚙ button; the old CONFIG panel is gone.

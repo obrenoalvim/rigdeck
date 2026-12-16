@@ -3,10 +3,16 @@ import { randomUUID } from 'node:crypto';
 import { createStore } from './presets-store.js';
 import type { Preset } from '../types.js';
 
+export interface ProfilePrefs {
+  visibleStats?: string[];
+  weatherCity?: string;
+}
+
 export interface Profile {
   id: string;
   name: string;
   theme?: string;
+  prefs?: ProfilePrefs;
 }
 
 interface ProfileIndex {
@@ -42,8 +48,8 @@ export function createProfiles(presetsFile: string) {
     },
     create(name: string, copyCurrent: boolean): Profile {
       const data = read();
-      const theme = data.profiles.find((p) => p.id === data.active)?.theme;
-      const profile: Profile = { id: randomUUID().slice(0, 8), name, ...(theme && { theme }) };
+      const { theme, prefs } = data.profiles.find((p) => p.id === data.active) ?? {};
+      const profile: Profile = { id: randomUUID().slice(0, 8), name, ...(theme && { theme }), ...(prefs && { prefs }) };
       createStore<Preset>(fileFor(profile.id)).replaceAll(copyCurrent ? current().list() : []);
       write({ active: profile.id, profiles: [...data.profiles, profile] });
       return profile;
@@ -51,6 +57,14 @@ export function createProfiles(presetsFile: string) {
     setTheme(theme: string): void {
       const data = read();
       write({ ...data, profiles: data.profiles.map((p) => (p.id === data.active ? { ...p, theme } : p)) });
+    },
+    prefs(): ProfilePrefs {
+      const data = read();
+      return data.profiles.find((p) => p.id === data.active)?.prefs ?? {};
+    },
+    setPrefs(patch: ProfilePrefs): void {
+      const data = read();
+      write({ ...data, profiles: data.profiles.map((p) => (p.id === data.active ? { ...p, prefs: { ...p.prefs, ...patch } } : p)) });
     },
     activate(id: string): boolean {
       const data = read();

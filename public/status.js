@@ -91,6 +91,10 @@ function renderStats(s) {
   }
 }
 
+document.addEventListener('prefs:loaded', () => {
+  if (lastStats) renderStats(lastStats);
+});
+
 export async function pollStats() {
   try {
     const s = await api('/stats');

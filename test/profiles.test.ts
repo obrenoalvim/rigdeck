@@ -21,6 +21,12 @@ test('perfis guardam botões separados, copiam pasta com o conteúdo e o padrão
   const copied = profiles.store.list();
   assert.equal(copied.length, 2);
   assert.equal(copied.find((p) => p.name === 'CS2')?.parentId, copied.find((p) => p.name === 'Jogos')?.id);
+  profiles.setPrefs({ weatherCity: 'Barreiras@-12.15,-45.0' });
+  profiles.setPrefs({ visibleStats: ['cpu'] });
+  assert.deepEqual(profiles.prefs(), { weatherCity: 'Barreiras@-12.15,-45.0', visibleStats: ['cpu'] });
+  assert.ok(profiles.activate('default'));
+  assert.deepEqual(profiles.prefs(), {});
+  assert.ok(profiles.activate(work.id));
   assert.ok(profiles.remove(work.id));
   assert.equal(profiles.read().active, 'default');
   fs.rmSync(dir, { recursive: true, force: true });

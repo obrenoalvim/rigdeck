@@ -1945,12 +1945,21 @@ body.tile-dragging #grid { scroll-snap-type: none; }
 .tile-hours .weather-hour-icon { font-size: 16px; }
 .tile[data-shape="2x1"] .tile-hours { flex-basis: 100%; }
 
-.tile[data-shape="2x1"] .widget-music { flex-wrap: nowrap; justify-content: flex-start; padding: 0 12px; }
-.tile[data-shape="2x1"] .widget-music .music-tile-cover { width: 64px; height: 64px; }
-.tile[data-shape="2x1"] .widget-music .music-tile-title { flex: 1; text-align: left; font-size: 14px; }
+.tile[data-shape="2x1"] .widget-music { display: grid; grid-template-columns: 64px minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; column-gap: 12px; row-gap: 6px; padding: 0 12px; }
+.tile[data-shape="2x1"] .widget-music .music-tile-cover { grid-row: 1 / span 2; width: 64px; height: 64px; }
+.tile[data-shape="2x1"] .widget-music .music-tile-title { text-align: left; font-size: 14px; }
 .tile[data-shape="2x1"] .widget-music .tile-artist { display: none; }
-.tile[data-shape="2x2"] .widget-music .music-tile-cover { width: 55%; height: auto; aspect-ratio: 1 / 1; }
+.tile[data-shape="2x1"] .widget-music .music-controls { justify-content: flex-start; }
+.tile[data-shape="2x2"] .widget-music { gap: 6px; padding: 0 12px; }
+.tile[data-shape="2x2"] .widget-music .music-tile-cover { width: 42%; height: auto; aspect-ratio: 1 / 1; }
 .tile[data-shape="2x2"] .widget-music .music-tile-title { font-size: 15px; }
+.tile[data-shape="2x2"] .widget-music .tile-artist { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: none; }
+.music-controls { display: flex; justify-content: center; gap: 8px; }
+.music-control { display: flex; align-items: center; justify-content: center; width: 40px; height: 34px; border: 1px solid var(--edge); border-radius: 8px; color: var(--text); cursor: pointer; }
+.music-control:hover { border-color: var(--accent); color: var(--accent); }
+.music-control:active { background: var(--accent-soft); }
+.music-time { display: flex; align-items: center; gap: 8px; width: min(360px, 100%); font-size: 11px; text-transform: none; font-variant-numeric: tabular-nums; color: var(--text-dim); }
+.music-time .music-progress { flex: 1; width: auto; height: 22px; padding: 8px 0; background-clip: content-box; cursor: pointer; }
 
 
 @media (max-width: 1400px) {

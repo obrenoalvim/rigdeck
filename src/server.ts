@@ -354,6 +354,19 @@ app.get('/api/media/now-playing', async (_request, reply) => {
 });
 
 let coverCache: { key: string; mime: string | null; bytes: Buffer | null } | null = null;
+app.post<{ Body: { position?: number } }>('/api/media/seek', async (request, reply) => {
+  const position = Number(request.body?.position);
+  if (!Number.isFinite(position) || position < 0 || position > 86400) return reply.code(400).send({ error: 'posicao invalida' });
+  try {
+    const result = JSON.parse(await runPsScript('fast', 'seek-media.ps1', { Position: Math.round(position) }, 10000));
+    if (!result.ok) return reply.code(409).send({ error: result.error });
+    return result;
+  } catch (e) {
+    logError('POST /api/media/seek failed:', (e as Error).message);
+    return reply.code(500).send({ error: (e as Error).message });
+  }
+});
+
 app.get('/api/media/cover', async (_request, reply) => {
   try {
     const np = JSON.parse(await runPsScript('fast', 'get-now-playing.ps1', {}, 8000));
@@ -529,6 +542,26 @@ app.delete<{ Params: { id: string } }>('/api/profiles/:id', async (request, repl
   if (!profiles.remove(request.params.id)) return reply.code(400).send({ error: 'esse perfil nao pode ser apagado' });
   emit({ type: 'profile-changed' });
   return { ok: true };
+});
+
+app.get('/api/profiles/prefs', async () => profiles.prefs());
+
+app.put<{ Body: { visibleStats?: unknown; weatherCity?: unknown } }>('/api/profiles/prefs', async (request, reply) => {
+  const { visibleStats, weatherCity } = request.body ?? {};
+  const patch: { visibleStats?: string[]; weatherCity?: string } = {};
+  if (visibleStats !== undefined) {
+    if (!Array.isArray(visibleStats) || visibleStats.length > 20 || !visibleStats.every((k) => typeof k === 'string' && /^[a-zA-Z0-9]{1,20}$/.test(k))) {
+      return reply.code(400).send({ error: 'lista de estatisticas invalida' });
+    }
+    patch.visibleStats = visibleStats;
+  }
+  if (weatherCity !== undefined) {
+    if (typeof weatherCity !== 'string' || weatherCity.length > 100) return reply.code(400).send({ error: 'cidade invalida' });
+    patch.weatherCity = weatherCity;
+  }
+  profiles.setPrefs(patch);
+  emit({ type: 'prefs-changed' });
+  return profiles.prefs();
 });
 
 app.post<{ Body: { theme?: string } }>('/api/profiles/theme', async (request, reply) => {

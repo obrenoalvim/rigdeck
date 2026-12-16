@@ -12,10 +12,14 @@ param(
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
-public class Win32Window {
+public class Win32Place {
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+    public struct RECT { public int Left, Top, Right, Bottom; }
 }
 "@
 
@@ -28,11 +32,6 @@ while ((Get-Date) -lt $deadline) {
         Select-Object -First 1
     if ($proc) { break }
 
-    # Processo existe mas sem janela visivel (ex: script AutoHotkey rodando
-    # em segundo plano, sem GUI) -- espera um tempo curto (nao os
-    # $TimeoutSec inteiros, que sao pra dar tempo de um app LENTO abrir a
-    # janela dele) e, se continuar sem janela, devolve o PID mesmo assim
-    # pra pelo menos o "segurar-pra-fechar" funcionar, so sem posicionar.
     $anyProc = Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($anyProc) {
         if (-not $noWindowDeadline) { $noWindowDeadline = (Get-Date).AddSeconds($NoWindowGraceSec) }
@@ -58,16 +57,28 @@ $SWP_NOSIZE = 0x0001
 $SW_RESTORE = 9
 $SW_MAXIMIZE = 3
 
-# Move primeiro sem redimensionar, depois maximiza -- o Windows maximiza
-# no monitor onde a janela ja esta, entao mover antes garante o monitor certo.
-[Win32Window]::ShowWindow($hwnd, $SW_RESTORE) | Out-Null
-[Win32Window]::SetWindowPos($hwnd, [IntPtr]::Zero, $X, $Y, 0, 0, $SWP_NOSIZE) | Out-Null
-
 if ($Fullscreen) {
-    [Win32Window]::ShowWindow($hwnd, $SW_MAXIMIZE) | Out-Null
+    [Win32Place]::ShowWindow($hwnd, $SW_RESTORE) | Out-Null
+    [Win32Place]::SetWindowPos($hwnd, [IntPtr]::Zero, $X, $Y, 0, 0, $SWP_NOSIZE) | Out-Null
+    [Win32Place]::ShowWindow($hwnd, $SW_MAXIMIZE) | Out-Null
 } else {
-    [Win32Window]::SetWindowPos($hwnd, [IntPtr]::Zero, $X, $Y, $Width, $Height, 0) | Out-Null
+    if ([Win32Place]::IsIconic($hwnd)) { [Win32Place]::ShowWindow($hwnd, $SW_RESTORE) | Out-Null }
+    $r = New-Object Win32Place+RECT
+    [Win32Place]::GetWindowRect($hwnd, [ref]$r) | Out-Null
+    $w = $r.Right - $r.Left
+    $h = $r.Bottom - $r.Top
+    $cx = $r.Left + $w / 2
+    $cy = $r.Top + $h / 2
+    if ($cx -lt $X -or $cx -ge ($X + $Width) -or $cy -lt $Y -or $cy -ge ($Y + $Height)) {
+        $wasMaximized = [Win32Place]::IsZoomed($hwnd)
+        if ($wasMaximized) { [Win32Place]::ShowWindow($hwnd, $SW_RESTORE) | Out-Null }
+        [Win32Place]::GetWindowRect($hwnd, [ref]$r) | Out-Null
+        $left = $X + [Math]::Max(0, [int](($Width - ($r.Right - $r.Left)) / 2))
+        $top = $Y + [Math]::Max(0, [int](($Height - ($r.Bottom - $r.Top)) / 2))
+        [Win32Place]::SetWindowPos($hwnd, [IntPtr]::Zero, $left, $top, 0, 0, $SWP_NOSIZE) | Out-Null
+        if ($wasMaximized) { [Win32Place]::ShowWindow($hwnd, $SW_MAXIMIZE) | Out-Null }
+    }
 }
-[Win32Window]::SetForegroundWindow($hwnd) | Out-Null
+[Win32Place]::SetForegroundWindow($hwnd) | Out-Null
 
 Write-Output (@{ ok = $true; pid = $proc.Id } | ConvertTo-Json -Compress)

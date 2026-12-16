@@ -10,6 +10,7 @@ import './screens.js';
 import './apps.js';
 import './theme.js';
 import { onProfileChanged } from './profiles.js';
+import { loadProfilePrefs } from './profile-prefs.js';
 import { preloadAudioMixer } from './audio-mixer.js';
 
 async function loadAll() {
@@ -26,6 +27,7 @@ document.addEventListener('deck:refresh', () => {
 loadAll()
   .then(() => setTimeout(preloadAudioMixer, 1500))
   .catch((e) => showToast(`Erro carregando: ${e.message}`, false));
+loadProfilePrefs();
 wireMediaBar();
 
 const polls = [
@@ -42,7 +44,10 @@ function openEvents() {
   es.onmessage = (e) => {
     const msg = JSON.parse(e.data);
     if (msg.type === 'presets-changed') document.dispatchEvent(new Event('deck:refresh'));
-    else if (msg.type === 'profile-changed') onProfileChanged().finally(() => document.dispatchEvent(new Event('deck:refresh')));
+    else if (msg.type === 'profile-changed') {
+      loadProfilePrefs();
+      onProfileChanged().finally(() => document.dispatchEvent(new Event('deck:refresh')));
+    } else if (msg.type === 'prefs-changed') loadProfilePrefs();
     else if (msg.type === 'states') setTileStates(msg.states);
   };
   return es;

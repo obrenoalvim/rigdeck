@@ -1,12 +1,13 @@
 import { api } from '../api.js';
 import { pickPrograms, browseDisk } from '../picker.js';
 import { showToast, showActionToast } from '../toast.js';
-import { state, STAT_KEYS, saveVisibleStats } from '../state.js';
+import { state, STAT_KEYS } from '../state.js';
 import { ACTIONS } from './catalog.js';
 import { renderKeys, renderCrumbs } from './canvas.js';
 import { renderActions } from './actions.js';
 import { renderInspector } from './inspector.js';
 import { useProfileTheme } from '../theme.js';
+import { loadProfilePrefs, saveStats, statsLocalOnly, setStatsLocalOnly } from '../profile-prefs.js';
 
 const ui = { presets: [], folderId: null, selectedId: null, monitors: [], obsScenes: [] };
 
@@ -226,7 +227,9 @@ es.addEventListener('message', (e) => {
   try {
     const msg = JSON.parse(e.data);
     if (msg.type === 'presets-changed' && !saveTimer) reload();
+    if (msg.type === 'prefs-changed') loadProfilePrefs();
     if (msg.type === 'profile-changed') {
+      loadProfilePrefs();
       ui.folderId = null;
       ui.selectedId = null;
       showProfile();
@@ -276,6 +279,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 const statLabels = { cpu: 'CPU', ram: 'RAM', disk: 'Disco', fps: 'FPS (precisa do RivaTuner)', claude5h: 'Claude 5h', claudeWeek: 'Claude semanal' };
+const statInputs = new Map();
 for (const key of STAT_KEYS) {
   const label = document.createElement('label');
   const input = document.createElement('input');
@@ -284,12 +288,26 @@ for (const key of STAT_KEYS) {
   label.appendChild(input);
   label.append(document.createTextNode(statLabels[key]));
   statToggles.appendChild(label);
+  statInputs.set(key, input);
   input.addEventListener('change', () => {
     if (input.checked) state.visibleStats.add(key);
     else state.visibleStats.delete(key);
-    saveVisibleStats(state.visibleStats);
+    saveStats().catch((e) => showToast('Erro salvando: ' + e.message, false));
   });
 }
+
+const statsLocal = document.getElementById('pe-stats-local');
+statsLocal.checked = statsLocalOnly();
+statsLocal.addEventListener('change', async () => {
+  setStatsLocalOnly(statsLocal.checked);
+  if (statsLocal.checked) return;
+  await loadProfilePrefs();
+});
+
+document.addEventListener('prefs:loaded', () => {
+  for (const [key, input] of statInputs) input.checked = state.visibleStats.has(key);
+});
+loadProfilePrefs();
 
 importInput.addEventListener('change', async () => {
   const file = importInput.files && importInput.files[0];

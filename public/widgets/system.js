@@ -3,6 +3,9 @@ import { api } from '../api.js';
 import { showToast } from '../toast.js';
 import { openModal } from '../picker.js';
 import { weatherInfo, formatBps } from './weather-codes.js';
+import { musicTime } from './music-core.js';
+import { icon } from '../icon.js';
+import { weatherCityPref, saveProfilePrefs } from '../profile-prefs.js';
 
 const CITY_KEY = 'rigdeck.weatherCity';
 const cityName = (city) => city.split('@')[0];
@@ -112,7 +115,7 @@ function askCity(current) {
   input.type = 'text';
   input.placeholder = 'Ex: São Paulo';
   input.setAttribute('aria-label', 'Cidade');
-  const saved = current || localStorage.getItem(CITY_KEY) || '';
+  const saved = current || weatherCityPref() || localStorage.getItem(CITY_KEY) || '';
   input.value = cityName(saved);
   let chosen = saved.includes('@') ? saved : null;
   const list = el('div', 'trigger-suggestions');
@@ -151,7 +154,10 @@ function askCity(current) {
   ok.type = 'button';
   const submit = () => {
     const city = chosen ?? input.value.trim();
-    if (city) localStorage.setItem(CITY_KEY, city);
+    if (city) {
+      localStorage.setItem(CITY_KEY, city);
+      saveProfilePrefs({ weatherCity: city }).catch(() => {});
+    }
     modal.finish(city || null);
   };
   ok.onclick = submit;
@@ -254,6 +260,7 @@ function openWeatherPanel(host, preset) {
       await api(`/presets/${preset.id}`, { method: 'PUT', body: JSON.stringify({ widget }) });
       preset.widget = widget;
       localStorage.setItem(CITY_KEY, next);
+      saveProfilePrefs({ weatherCity: next }).catch(() => {});
       refreshWidgetTiles();
       host.replaceChildren();
       openWeatherPanel(host, preset);
@@ -358,78 +365,157 @@ function coverImg(className) {
   return img;
 }
 
+function swallow(node) {
+  for (const type of ['pointerdown', 'mousedown', 'touchstart']) node.addEventListener(type, (e) => e.stopPropagation(), { passive: true });
+}
+
+function stamp(np) {
+  if (np) np.at = Date.now();
+  return np;
+}
+
+async function mediaAction(action) {
+  try {
+    await api(`/media/${action}`, { method: 'POST' });
+  } catch (e) {
+    showToast(`Erro: ${e.message}`, false);
+  }
+}
+
+async function seekTo(np, ratio) {
+  if (!musicTime(np)) return;
+  np.position = ratio * np.duration;
+  np.at = Date.now();
+  try {
+    await api('/media/seek', { method: 'POST', body: JSON.stringify({ position: Math.round(np.position) }) });
+  } catch (e) {
+    showToast(`Erro pulando: ${e.message}`, false);
+  }
+}
+
+function progressBar(current) {
+  const box = el('span', 'music-time');
+  const bar = el('span', 'music-progress');
+  bar.append(el('span', 'music-progress-fill'));
+  bar.setAttribute('role', 'slider');
+  bar.setAttribute('aria-label', 'Posição da música');
+  box.append(el('span', 'music-position'), bar, el('span', 'music-duration'));
+  swallow(bar);
+  bar.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const rect = bar.getBoundingClientRect();
+    seekTo(current(), Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)));
+  });
+  return box;
+}
+
+function paintProgress(box, np) {
+  const time = musicTime(np);
+  box.style.visibility = time ? '' : 'hidden';
+  if (!time) return;
+  setText(box.children[0], time.position);
+  box.children[1].firstElementChild.style.width = `${time.ratio * 100}%`;
+  box.children[1].setAttribute('aria-valuenow', String(Math.round(time.ratio * 100)));
+  setText(box.children[2], time.duration);
+}
+
+function setPlayIcon(node, playing) {
+  const want = playing ? 'pause' : 'play';
+  if (node.dataset.icon === want) return;
+  node.dataset.icon = want;
+  node.replaceChildren(icon(want));
+}
+
+function tileControls(face) {
+  const controls = el('span', 'music-controls');
+  for (const [action, glyph, label] of [['PREV', 'skip-back', 'Faixa anterior'], ['PLAY_PAUSE', 'play', 'Play/Pause'], ['NEXT', 'skip-forward', 'Próxima faixa']]) {
+    const button = el('span', 'music-control');
+    button.setAttribute('role', 'button');
+    button.setAttribute('aria-label', label);
+    button.dataset.icon = glyph;
+    button.append(icon(glyph));
+    swallow(button);
+    button.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      await mediaAction(action);
+      setTimeout(() => api('/media/now-playing').then((np) => paintMusic(face, stamp(np)), () => {}), 300);
+    });
+    controls.append(button);
+  }
+  return controls;
+}
+
 function paintMusic(face, np) {
   face.classList.add('widget-music');
   if (!face.firstElementChild) face.append(coverImg('music-tile-cover'), el('span', 'music-tile-title'));
   const [img, title] = face.children;
+  face.np = np && !np.at ? stamp(np) : np;
   setCover(img, np);
   setText(title, np?.title || 'Nada tocando');
-  const artist = tileExtra(face, 'widget-sub tile-artist', tileSize(face) !== '1x1');
+  const size = tileSize(face);
+  const artist = tileExtra(face, 'widget-sub tile-artist', size !== '1x1');
   if (artist) setText(artist, np?.title ? (np.artist ?? '') : '');
+  let progress = face.querySelector(':scope > .music-time');
+  if (size === '2x2' && !progress) face.append((progress = progressBar(() => face.np)));
+  if (size !== '2x2' && progress) progress.remove();
+  if (size === '2x2') paintProgress(progress, face.np);
+  let controls = face.querySelector(':scope > .music-controls');
+  if (size !== '1x1' && !controls) face.append((controls = tileControls(face)));
+  if (size === '1x1' && controls) controls.remove();
+  if (controls) setPlayIcon(controls.children[1], np?.playing);
 }
+
+setInterval(() => {
+  if (document.hidden) return;
+  for (const face of tileFaces('music')) {
+    const progress = face.querySelector(':scope > .music-time');
+    if (progress && face.np) paintProgress(progress, face.np);
+  }
+}, 1000);
 
 function openMusicPanel(host) {
   host.classList.add('widget-col');
   const cover = coverImg('music-cover');
   const title = el('div', 'music-panel-title');
   const artist = el('div', 'widget-sub');
-  const fill = el('span', 'music-progress-fill');
-  const progress = el('div', 'music-progress');
-  progress.append(fill);
-  const prev = el('button', 'btn-ghost icon-only', '⏮');
-  prev.type = 'button';
-  prev.setAttribute('aria-label', 'Faixa anterior');
-  const toggle = el('button', 'btn-solid icon-only', '⏯');
-  toggle.type = 'button';
-  toggle.setAttribute('aria-label', 'Play/Pause');
-  const next = el('button', 'btn-ghost icon-only', '⏭');
-  next.type = 'button';
-  next.setAttribute('aria-label', 'Próxima faixa');
+  let np = null;
+  const progress = progressBar(() => np);
+  const button = (glyph, className, label, action) => {
+    const b = el('button', className);
+    b.type = 'button';
+    b.setAttribute('aria-label', label);
+    b.dataset.icon = glyph;
+    b.append(icon(glyph));
+    b.onclick = async () => {
+      await mediaAction(action);
+      setTimeout(refresh, 300);
+    };
+    return b;
+  };
+  const toggle = button('play', 'btn-solid icon-only', 'Play/Pause', 'PLAY_PAUSE');
   const controls = el('div', 'widget-actions');
-  controls.append(prev, toggle, next);
+  controls.append(button('skip-back', 'btn-ghost icon-only', 'Faixa anterior', 'PREV'), toggle, button('skip-forward', 'btn-ghost icon-only', 'Próxima faixa', 'NEXT'));
   host.append(cover, title, artist, progress, controls);
 
-  let np = null;
-  let polledAt = 0;
-  let raf = 0;
-
-  const position = () => np.position + (np.playing ? (Date.now() - polledAt) / 1000 : 0);
-
-  const frame = () => {
-    const ratio = np?.duration > 0 ? Math.min(1, position() / np.duration) : 0;
-    fill.style.width = `${ratio * 100}%`;
-    raf = requestAnimationFrame(frame);
-  };
-
   const paint = (data) => {
-    np = data;
-    polledAt = Date.now();
+    np = stamp(data);
     setCover(cover, np);
     setText(title, np?.title || 'Nada tocando');
     setText(artist, np?.title ? (np.artist ?? '') : '');
+    setPlayIcon(toggle, np?.playing);
+    paintProgress(progress, np);
   };
   const refresh = () => {
     if (document.hidden) return;
     api('/media/now-playing').then(paint, () => setText(title, 'Sem dados'));
   };
-  const act = async (action) => {
-    try {
-      await api(`/media/${action}`, { method: 'POST' });
-      setTimeout(refresh, 300);
-    } catch (e) {
-      showToast(`Erro: ${e.message}`, false);
-    }
-  };
-  prev.onclick = () => act('PREV');
-  toggle.onclick = () => act('PLAY_PAUSE');
-  next.onclick = () => act('NEXT');
 
   refresh();
   const timer = setInterval(refresh, NOW_PLAYING_MS);
-  raf = requestAnimationFrame(frame);
+  const tick = setInterval(() => paintProgress(progress, np), 1000);
   return () => {
     clearInterval(timer);
-    cancelAnimationFrame(raf);
+    clearInterval(tick);
   };
 }
 
