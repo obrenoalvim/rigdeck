@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch } from './launch.js';
 import { logError } from './log.js';
+import { PROTECTED_PROCESSES } from './apps.js';
 import { sendObsRequest } from './obs.js';
 import type { Monitor, Preset, PresetStep, StepResult } from '../types.js';
 
@@ -14,6 +15,7 @@ const PLACE_SCRIPT = 'place-window.ps1';
 const OPEN_APP_SCRIPT = 'open-app-window.ps1';
 const CLOSE_WINDOW_SCRIPT = 'close-window.ps1';
 const SEND_KEY_SCRIPT = 'send-key.ps1';
+const FIND_BY_PATH_SCRIPT = 'find-processes-by-path.ps1';
 const PLAY_SOUND_SCRIPT = path.join(SCRIPTS_DIR, 'play-sound.ps1');
 
 const APP_BROWSER_CANDIDATES = [
@@ -193,12 +195,52 @@ export function killByPid(pid: number): Promise<StepResult> {
   });
 }
 
-export function killByPath(targetPath: string): Promise<StepResult> {
-  if (!/\.exe$/i.test(targetPath)) {
-    return Promise.resolve({ ok: false, error: 'sem processo conhecido pra encerrar' });
+export interface FoundProcess {
+  pid: number;
+  name: string;
+  exe: string | null;
+  cmd: string | null;
+}
+
+function mentionsPath(text: string | null, target: string): boolean {
+  if (!text) return false;
+  const haystack = text.toLowerCase();
+  const needle = target.toLowerCase();
+  for (let at = haystack.indexOf(needle); at >= 0; at = haystack.indexOf(needle, at + 1)) {
+    const before = haystack[at - 1];
+    const after = haystack[at + needle.length];
+    if ((before === undefined || before === '"' || /\s/.test(before)) && (after === undefined || after === '"' || /\s/.test(after))) {
+      return true;
+    }
   }
-  const processName = path.basename(targetPath).replace(/\.[^.]+$/, '');
-  return killProcess(processName);
+  return false;
+}
+
+export function processesRunning(found: FoundProcess[], targets: string[], selfPid: number): FoundProcess[] {
+  return found.filter((proc) => {
+    if (proc.pid === selfPid) return false;
+    if (PROTECTED_PROCESSES.includes(proc.name.replace(/\.exe$/i, '').toLowerCase())) return false;
+    return targets.some((t) => proc.exe?.toLowerCase() === t.toLowerCase() || mentionsPath(proc.cmd, t));
+  });
+}
+
+export async function killByPath(targetPath: string): Promise<StepResult> {
+  let found: { targets: string[]; processes: FoundProcess[] };
+  try {
+    found = JSON.parse(await runPsScript('fast', FIND_BY_PATH_SCRIPT, { Path: targetPath }, 15000));
+  } catch (e) {
+    logError(`find-processes-by-path.ps1 falhou pra "${targetPath}":`, (e as Error).message);
+    return { ok: false, error: (e as Error).message };
+  }
+  const running = processesRunning(found.processes ?? [], found.targets ?? [targetPath], process.pid);
+  if (!running.length) {
+    return /\.exe$/i.test(targetPath)
+      ? killProcess(path.basename(targetPath).replace(/\.[^.]+$/, ''))
+      : { ok: false, error: 'nada rodando desse arquivo' };
+  }
+  const results = await Promise.all(running.map((proc) => killByPid(proc.pid)));
+  const failed = results.find((r) => !r.ok);
+  return failed && results.every((r) => !r.ok) ? failed : { ok: true, note: `encerrou ${running.map((p) => p.name).join(', ')}` };
 }
 
 export async function killPreset(preset: Preset): Promise<StepResult[]> {
@@ -218,11 +260,11 @@ export async function killPreset(preset: Preset): Promise<StepResult[]> {
       }
     }
     const processName = processNameFor(step);
-    if (!processName) {
+    if (!processName && isUrl(step.target)) {
       results.push({ step: step.target, ok: false, error: 'sem processo conhecido pra encerrar' });
       continue;
     }
-    const result = await killProcess(processName);
+    const result = processName ? await killProcess(processName) : await killByPath(step.target!);
     results.push({ step: step.target, ...result });
   }
   return results;
