@@ -294,7 +294,7 @@ test('POST /api/fs/open 404 se arquivo nao existe', async () => {
 test('EQ presets: cria, sobrescreve pelo nome, valida e remove', async () => {
   const created = await api('/api/audio/eq/presets', {
     method: 'POST',
-    body: JSON.stringify({ name: 'Jogo', bands: [1, 2, 3, 4, 5, 6, 7, 8] }),
+    body: JSON.stringify({ name: 'Jogo', bands: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }),
   });
   assert.strictEqual(created.status, 200);
   const preset = await created.json();
@@ -306,18 +306,18 @@ test('EQ presets: cria, sobrescreve pelo nome, valida e remove', async () => {
   const overwritten = await (
     await api('/api/audio/eq/presets', {
       method: 'POST',
-      body: JSON.stringify({ name: ' jogo ', bands: [-1, -2, -3, -4, -5, -6, -7, -8] }),
+      body: JSON.stringify({ name: ' jogo ', bands: [-1, -2, -3, -4, -5, -6, -7, -8, -9, -10] }),
     })
   ).json();
   assert.strictEqual(overwritten.id, preset.id);
 
   list = await (await api('/api/audio/eq/presets')).json();
   assert.strictEqual(list.length, 1);
-  assert.deepStrictEqual(list[0].bands, [-1, -2, -3, -4, -5, -6, -7, -8]);
+  assert.deepStrictEqual(list[0].bands, [-1, -2, -3, -4, -5, -6, -7, -8, -9, -10]);
 
   const invalid = await api('/api/audio/eq/presets', {
     method: 'POST',
-    body: JSON.stringify({ name: '', bands: [0, 0, 0, 0, 0, 0, 0, 0] }),
+    body: JSON.stringify({ name: '', bands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }),
   });
   assert.strictEqual(invalid.status, 400);
 
@@ -330,7 +330,7 @@ test('EQ presets: cria, sobrescreve pelo nome, valida e remove', async () => {
 test('EQ regras: cria, sobrescreve por processo, valida e remove', async () => {
   const created = await api('/api/audio/eq/rules', {
     method: 'POST',
-    body: JSON.stringify({ process: 'CS2.exe', presetName: 'Jogo', bands: [1, 2, 3, 4, 5, 6, 7, 8] }),
+    body: JSON.stringify({ process: 'CS2.exe', presetName: 'Jogo', bands: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }),
   });
   assert.strictEqual(created.status, 200);
   const rule = await created.json();
@@ -339,7 +339,7 @@ test('EQ regras: cria, sobrescreve por processo, valida e remove', async () => {
   const overwritten = await (
     await api('/api/audio/eq/rules', {
       method: 'POST',
-      body: JSON.stringify({ process: 'cs2', presetName: 'Outro', bands: [0, 0, 0, 0, 0, 0, 0, 0] }),
+      body: JSON.stringify({ process: 'cs2', presetName: 'Outro', bands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }),
     })
   ).json();
   assert.strictEqual(overwritten.id, rule.id);
@@ -350,7 +350,7 @@ test('EQ regras: cria, sobrescreve por processo, valida e remove', async () => {
 
   const invalid = await api('/api/audio/eq/rules', {
     method: 'POST',
-    body: JSON.stringify({ process: '', presetName: 'Jogo', bands: [0, 0, 0, 0, 0, 0, 0, 0] }),
+    body: JSON.stringify({ process: '', presetName: 'Jogo', bands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }),
   });
   assert.strictEqual(invalid.status, 400);
 

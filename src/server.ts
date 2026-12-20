@@ -29,6 +29,7 @@ import {
   normalizeEqPreset,
   getVoiceState,
   setVoiceEffect,
+  toEqBands,
 } from './lib/audio.js';
 import { listDevices, setDefaultDevice } from './lib/audio-devices.js';
 import { sendObsRequest } from './lib/obs.js';
@@ -754,13 +755,13 @@ app.post<{ Body: { bands?: unknown } }>('/api/audio/eq', async (request, reply) 
     return { ok: true, bands: setEq(request.body.bands) };
   } catch (e) {
     const err = e as Error;
-    if (err.message === 'bands precisa ter 8 valores') return reply.code(400).send({ error: err.message });
+    if (err.message === 'bands precisa ter 10 valores') return reply.code(400).send({ error: err.message });
     logError('POST /api/audio/eq failed:', err.message);
     return reply.code(500).send({ error: err.message });
   }
 });
 
-app.get('/api/audio/eq/presets', async () => eqPresetsStore.list());
+app.get('/api/audio/eq/presets', async () => eqPresetsStore.list().map((p) => ({ ...p, bands: toEqBands(p.bands) })));
 
 app.post<{ Body: { name?: unknown; bands?: unknown } }>('/api/audio/eq/presets', async (request, reply) => {
   let input: { name: string; bands: number[] };
@@ -779,7 +780,7 @@ app.delete<{ Params: { id: string } }>('/api/audio/eq/presets/:id', async (reque
   return { ok: true };
 });
 
-app.get('/api/audio/eq/rules', async () => eqRulesStore.list());
+app.get('/api/audio/eq/rules', async () => eqRulesStore.list().map((r) => ({ ...r, bands: toEqBands(r.bands) })));
 
 app.post<{ Body: { process?: unknown; presetName?: unknown; bands?: unknown } }>('/api/audio/eq/rules', async (request, reply) => {
   let procName: string;
@@ -1015,7 +1016,8 @@ if (process.env.NODE_ENV !== 'test') {
     if (!eq.installed) return;
     const names: string[] = JSON.parse(await runPsScript('fast', 'get-process-names.ps1'));
     const running = new Set(names.map((n) => n.toLowerCase()));
-    const { apply, next } = decideEqAction(rules, running, eqAutoState, eq.bands);
+    const converted = rules.map((r) => ({ ...r, bands: toEqBands(r.bands) }));
+    const { apply, next } = decideEqAction(converted, running, eqAutoState, eq.bands);
     if (apply) setEq(apply);
     eqAutoState = next;
   }

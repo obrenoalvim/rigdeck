@@ -1499,7 +1499,7 @@ body {
 @media (max-width: 480px) {
   .eq-bands {
     display: grid;
-    grid-template-columns: repeat(4, 48px);
+    grid-template-columns: repeat(5, 48px);
     justify-content: center;
     row-gap: 14px;
   }

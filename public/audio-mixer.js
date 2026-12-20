@@ -283,14 +283,14 @@ function buildEqRow(label, value, onChange, min = -12, max = 12) {
   return cell;
 }
 
-const EQ_BANDS = [100, 200, 400, 800, 1600, 3200, 6400, 12800];
-const EQ_LABELS = ['100', '200', '400', '800', '1,6k', '3,2k', '6,4k', '12,8k'];
+const EQ_BANDS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+const EQ_LABELS = ['31', '62', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
 const RECOMMENDED_EQ = [
-  { name: 'Plano', bands: [0, 0, 0, 0, 0, 0, 0, 0] },
-  { name: 'Passos (FPS)', bands: [-2, -3, -1, 0, 2, 4, 3, 1] },
-  { name: 'Graves', bands: [6, 4, 1, 0, 0, 0, 0, 0] },
-  { name: 'Voz / Podcast', bands: [-4, -2, -2, 0, 2, 3, 1, 0] },
-  { name: 'Música (V)', bands: [5, 3, 0, -2, -1, 1, 3, 4] },
+  { name: 'Plano', bands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+  { name: 'Passos (FPS)', bands: [-5, -4, -2, -1, 0, 1, 3, 4, 2, 0] },
+  { name: 'Graves', bands: [6, 5, 3, 1, 0, 0, 0, 0, 0, 0] },
+  { name: 'Voz / Podcast', bands: [-6, -4, -2, 0, 1, 2, 3, 2, 0, -1] },
+  { name: 'Música (V)', bands: [5, 4, 2, 0, -2, -1, 1, 3, 4, 4] },
 ];
 
 function buildGraphicEq(gains) {

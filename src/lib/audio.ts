@@ -10,7 +10,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS_DIR = path.join(__dirname, '..', '..', 'scripts');
 
 const EQ_CONFIG_PATH = 'C:\\Program Files\\EqualizerAPO\\config\\config.txt';
-export const EQ_BANDS = [100, 200, 400, 800, 1600, 3200, 6400, 12800];
+export const EQ_BANDS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+export const LEGACY_EQ_BANDS = [100, 200, 400, 800, 1600, 3200, 6400, 12800];
 
 const METERS_STREAM_SCRIPT = path.join(SCRIPTS_DIR, 'audio-meters-stream.ps1');
 const VOICE_EFFECT_SCRIPT = path.join(SCRIPTS_DIR, 'send-voice-effect.ps1');
@@ -144,7 +145,7 @@ export function normalizeEqPreset(body: unknown): { name: string; bands: number[
   const { name, bands } = (body ?? {}) as { name?: unknown; bands?: unknown };
   const trimmed = typeof name === 'string' ? name.trim() : '';
   if (trimmed.length < 1 || trimmed.length > 40) throw new Error('nome do preset obrigatorio (ate 40 caracteres)');
-  if (!Array.isArray(bands) || bands.length !== EQ_BANDS.length) throw new Error('bands precisa ter 8 valores');
+  if (!Array.isArray(bands) || bands.length !== EQ_BANDS.length) throw new Error('bands precisa ter 10 valores');
   return { name: trimmed, bands: bands.map((v) => Math.round(clampDb(v, 0))) };
 }
 
@@ -157,17 +158,36 @@ export function eqBlock(gains: number[]): string {
   return `${EQ_BLOCK_START}\nPreamp: ${preamp} dB\nGraphicEQ: ${EQ_BANDS.map((f, i) => `${f} ${gains[i]}`).join('; ')}\n${EQ_BLOCK_END}\n`;
 }
 
+export function resampleEq(points: Array<[number, number]>): number[] {
+  if (points.length === 0) return EQ_BANDS.map(() => 0);
+  const sorted = [...points].sort((a, b) => a[0] - b[0]);
+  const gainAt = (f: number): number => {
+    if (f <= sorted[0][0]) return sorted[0][1];
+    const last = sorted[sorted.length - 1];
+    if (f >= last[0]) return last[1];
+    const i = sorted.findIndex(([pf]) => pf >= f);
+    const [f0, g0] = sorted[i - 1];
+    const [f1, g1] = sorted[i];
+    return g0 + ((g1 - g0) * (Math.log(f) - Math.log(f0))) / (Math.log(f1) - Math.log(f0));
+  };
+  return EQ_BANDS.map((f) => Math.round(gainAt(f)) || 0);
+}
+
+export function toEqBands(bands: number[]): number[] {
+  if (bands.length !== LEGACY_EQ_BANDS.length) return bands;
+  return resampleEq(LEGACY_EQ_BANDS.map((f, i): [number, number] => [f, bands[i]]));
+}
+
 export function parseEqBlock(content: string): number[] {
   const block = content.match(EQ_BLOCK_RE);
   const line = block ? block[0].match(/^GraphicEQ: (.*)$/m) : null;
-  const byFreq = new Map<number, number>();
-  if (line) {
-    for (const pair of line[1].split(';')) {
-      const [freq, gain] = pair.trim().split(' ');
-      byFreq.set(Number(freq), Number(gain));
-    }
-  }
-  return EQ_BANDS.map((f) => byFreq.get(f) ?? 0);
+  const points: Array<[number, number]> = line
+    ? line[1].split(';').map((pair): [number, number] => {
+        const [freq, gain] = pair.trim().split(' ');
+        return [Number(freq), Number(gain)];
+      })
+    : [];
+  return resampleEq(points);
 }
 
 export function getEqState(): { installed: boolean; bands: number[] } {
@@ -178,7 +198,7 @@ export function getEqState(): { installed: boolean; bands: number[] } {
 
 export function setEq(bands: unknown): number[] {
   if (!fs.existsSync(EQ_CONFIG_PATH)) throw new Error('Equalizer APO nao instalado');
-  if (!Array.isArray(bands) || bands.length !== EQ_BANDS.length) throw new Error('bands precisa ter 8 valores');
+  if (!Array.isArray(bands) || bands.length !== EQ_BANDS.length) throw new Error('bands precisa ter 10 valores');
   const gains = bands.map((v) => Math.round(clampDb(v, 0)));
 
   const existing = fs.readFileSync(EQ_CONFIG_PATH, 'utf8');
