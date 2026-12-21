@@ -17,7 +17,7 @@ import { lookupIcon } from './lib/icon-fetch.js';
 import { getStats } from './lib/stats.js';
 import { captureScreen, MonitorNotFoundError } from './lib/screens.js';
 import { scanDir, listRoots } from './lib/fs-scan.js';
-import { log, logError } from './lib/log.js';
+import { log, logError, shouldLogResponse } from './lib/log.js';
 import { emit, subscribe, subscriberCount } from './lib/events.js';
 import { translateKeybind } from './lib/keybind.js';
 import {
@@ -149,9 +149,12 @@ app.addHook('preHandler', (request, _reply, done) => {
 
 app.addHook('onResponse', (request, reply, done) => {
   const start = (request as { startTime?: number }).startTime ?? Date.now();
-  const line = `${request.method} ${request.url} ${reply.statusCode} ${Date.now() - start}ms`;
-  if (reply.statusCode >= 400) logError(line);
-  else log(line);
+  const ms = Date.now() - start;
+  if (shouldLogResponse(request.method, reply.statusCode, ms)) {
+    const line = `${request.method} ${request.url} ${reply.statusCode} ${ms}ms`;
+    if (reply.statusCode >= 400) logError(line);
+    else log(line);
+  }
   done();
 });
 
