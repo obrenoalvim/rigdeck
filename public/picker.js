@@ -23,6 +23,10 @@ export function matchesQuery(name, query) {
   return name.toLowerCase().includes(q) || acronymOf(name).toLowerCase().includes(q);
 }
 
+export function targetsOnDeck(presets) {
+  return new Set(presets.flatMap((p) => p.steps ?? []).filter((s) => s.target).map((s) => s.target.toLowerCase()));
+}
+
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -97,12 +101,13 @@ const TABS = [
   ['Epic', 'EPIC', (p) => p.source === 'Epic'],
 ];
 
-export async function pickPrograms({ multi }) {
+export async function pickPrograms({ multi, presets = [] }) {
   const modal = openModal(
     multi ? 'Adicionar programas' : 'Escolher programa',
     multi ? 'Marque quantos quiser. Cada um vira um atalho.' : 'Clique num programa para usar.'
   );
   const picked = new Map();
+  const onDeck = targetsOnDeck(presets);
   let tab = 'all';
 
   const tabsEl = el('div', 'picker-tabs');
@@ -152,7 +157,9 @@ export async function pickPrograms({ multi }) {
       const row = el('div', 'picker-row' + (picked.has(p.target) ? ' selected' : ''));
       row.tabIndex = 0;
       const tag = p.source === 'App' ? (p.category === 'game' ? 'JOGO' : 'APP') : p.source.toUpperCase();
-      row.append(makeIcon(p.name, p.target), el('span', 'picker-name', p.name), el('span', 'picker-tag', tag));
+      row.append(makeIcon(p.name, p.target), el('span', 'picker-name', p.name));
+      if (onDeck.has(p.target.toLowerCase())) row.append(el('span', 'picker-tag on-deck', 'NO DECK'));
+      row.append(el('span', 'picker-tag', tag));
       const choose = () => {
         if (!multi) return modal.finish([p]);
         if (picked.has(p.target)) picked.delete(p.target);

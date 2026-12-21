@@ -94,7 +94,7 @@ async function remove() {
 async function addAction(action) {
   let drafts;
   if (action.needs === 'program') {
-    const r = await pickPrograms({ multi: true });
+    const r = await pickPrograms({ multi: true, presets: ui.presets });
     if (!r || !r.length) return;
     drafts = r.map((p) => action.create(p));
   } else if (action.needs === 'folder') {
@@ -172,7 +172,7 @@ function draw() {
     canShiftRight: shiftedOrder(ids, ui.selectedId, 1) !== null,
     monitors: ui.monitors,
     obsScenes: ui.obsScenes,
-    pickProgram: async () => (await pickPrograms({ multi: false }))?.[0] || null,
+    pickProgram: async () => (await pickPrograms({ multi: false, presets: ui.presets }))?.[0] || null,
     linkTitle: (url) => api('/link-meta?url=' + encodeURIComponent(url)).then((r) => r.title, () => null)
   };
   renderCrumbs(crumbs, ui.presets, ui.folderId, openFolder);
