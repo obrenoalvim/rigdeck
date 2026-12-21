@@ -58,6 +58,19 @@ export function renderInspector(root, preset, ctx) {
 
   head.appendChild(headtext);
 
+  const moveBtn = (name, label, delta, enabled) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'icon-btn';
+    btn.append(icon(name));
+    btn.setAttribute('aria-label', label);
+    btn.disabled = !enabled;
+    btn.addEventListener('click', () => ctx.shift(delta));
+    return btn;
+  };
+  head.appendChild(moveBtn('arrow-left', 'Mover para a esquerda', -1, ctx.canShiftLeft));
+  head.appendChild(moveBtn('arrow-right', 'Mover para a direita', 1, ctx.canShiftRight));
+
   const del = document.createElement('button');
   del.type = 'button';
   del.className = 'icon-btn pe-danger';

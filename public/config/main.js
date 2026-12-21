@@ -4,6 +4,7 @@ import { pickPrograms, browseDisk } from '../picker.js';
 import { showToast, showActionToast } from '../toast.js';
 import { state, STAT_KEYS } from '../state.js';
 import { ACTIONS } from './catalog.js';
+import { shiftedOrder } from './order.js';
 import { renderKeys, renderCrumbs } from './canvas.js';
 import { renderActions } from './actions.js';
 import { renderInspector } from './inspector.js';
@@ -117,8 +118,17 @@ async function addAction(action) {
   }
 }
 
+function siblingIds() {
+  return ui.presets.filter((p) => (p.parentId || null) === ui.folderId).map((p) => p.id);
+}
+
+async function saveOrder(ids) {
+  ui.presets = await api('/presets/reorder', { method: 'POST', body: JSON.stringify({ parentId: ui.folderId, ids }) });
+  draw();
+}
+
 async function moveKey(draggedId, targetId) {
-  const siblings = ui.presets.filter((p) => (p.parentId || null) === ui.folderId).map((p) => p.id);
+  const siblings = siblingIds();
   const idx = siblings.indexOf(draggedId);
   if (idx >= 0) siblings.splice(idx, 1);
   if (targetId === null) {
@@ -128,9 +138,12 @@ async function moveKey(draggedId, targetId) {
     if (tIdx >= 0) siblings.splice(tIdx, 0, draggedId);
     else siblings.push(draggedId);
   }
-  const list = await api('/presets/reorder', { method: 'POST', body: JSON.stringify({ parentId: ui.folderId, ids: siblings }) });
-  ui.presets = list;
-  draw();
+  await saveOrder(siblings);
+}
+
+async function shiftKey(delta) {
+  const next = shiftedOrder(siblingIds(), ui.selectedId, delta);
+  if (next) await saveOrder(next);
 }
 
 async function reload() {
@@ -148,11 +161,15 @@ function openFolder(id) {
 
 function draw() {
   const sel = selectedPreset();
+  const ids = siblingIds();
   const ctx = {
     save,
     remove,
     openFolder,
     chooseFolder,
+    shift: shiftKey,
+    canShiftLeft: shiftedOrder(ids, ui.selectedId, -1) !== null,
+    canShiftRight: shiftedOrder(ids, ui.selectedId, 1) !== null,
     monitors: ui.monitors,
     obsScenes: ui.obsScenes,
     pickProgram: async () => (await pickPrograms({ multi: false }))?.[0] || null,
