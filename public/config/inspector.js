@@ -47,6 +47,7 @@ export function renderInspector(root, preset, ctx) {
 
   const nameIn = document.createElement('input');
   nameIn.setAttribute('aria-label', 'Título');
+  nameIn.style.width = '100%';
   nameIn.value = preset.name;
   nameIn.addEventListener('change', () => ctx.save({ name: nameIn.value.trim() || preset.name }));
   headtext.appendChild(nameIn);
