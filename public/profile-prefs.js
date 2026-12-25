@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { state, STAT_KEYS, saveVisibleStats } from './state.js';
+import { setStoredAccent } from './accent.js';
 
 const STATS_LOCAL_KEY = 'rigdeck-stats-local';
 let prefs = {};
@@ -12,7 +13,9 @@ export function setStatsLocalOnly(on) {
 }
 
 export async function loadProfilePrefs() {
-  prefs = await api('/profiles/prefs').catch(() => ({}));
+  const loaded = await api('/profiles/prefs').catch(() => null);
+  prefs = loaded ?? {};
+  if (loaded) setStoredAccent(loaded.accent ?? null);
   if (!statsLocalOnly() && Array.isArray(prefs.visibleStats)) {
     state.visibleStats = new Set(STAT_KEYS.filter((k) => prefs.visibleStats.includes(k)));
     saveVisibleStats(state.visibleStats);
@@ -26,6 +29,11 @@ export const weatherCityPref = () => prefs.weatherCity;
 export function saveProfilePrefs(patch) {
   Object.assign(prefs, patch);
   return api('/profiles/prefs', { method: 'PUT', body: JSON.stringify(patch) });
+}
+
+export function saveAccent(hex) {
+  setStoredAccent(hex);
+  return saveProfilePrefs({ accent: hex });
 }
 
 export function saveStats() {

@@ -1,5 +1,9 @@
-import { api } from './api.js';
+import { api, bodyText, failureText } from './api.js';
+import { dateLocale, t } from './i18n.js';
+import { confirmDialog } from './confirm.js';
+import { runConfirm } from './ask-core.js';
 import { icon } from './icon.js';
+import { wirePress } from './press.js';
 import { packPages, usedExtent } from './tile-pages.js';
 import { addResizeHandle, enableTileResize } from './tile-resize.js';
 import { state } from './state.js';
@@ -8,14 +12,49 @@ import { getLastStats } from './status.js';
 import { enableTileDrag } from './tile-drag.js';
 import { buildWidgetTile, refreshWidgetTiles } from './widgets/registry.js';
 import './widgets/timers.js';
+import './widgets/interval.js';
+import './widgets/sleep-timer.js';
 import './widgets/clock.js';
+import './widgets/worldclock.js';
+import './widgets/countdown.js';
 import './widgets/games.js';
+import './widgets/open-program.js';
 import './widgets/cs2.js';
 import './widgets/system.js';
+import './widgets/notifications.js';
+import './widgets/todo.js';
+import './widgets/night-light.js';
+import './widgets/water.js';
+import './widgets/counter.js';
+import './widgets/presentation.js';
+import './widgets/score.js';
+import './widgets/currency.js';
+import './widgets/uptime.js';
+import './widgets/feed.js';
+import './widgets/disk.js';
+import './widgets/perf.js';
+import './widgets/send.js';
+import './widgets/touchpad.js';
+import './widgets/draw.js';
+import './widgets/note.js';
+import './widgets/brightness.js';
+import './widgets/habits.js';
+import './widgets/reminders.js';
+import './widgets/calendar.js';
+import './widgets/battery.js';
+import './widgets/servers.js';
+import './widgets/volume.js';
+import { isTab, tabIdOf, tabLabel, tabsOf } from './tabs-core.js';
+import { askNewTab } from './tabs.js';
+import { parentOf } from './picker.js';
+import { EDIT_LOCK_KEY, blockedByLock, readEditLock } from './edit-lock-core.js';
+
+const editLocked = () => readEditLock(localStorage);
 
 const grid = document.getElementById('grid');
 const gridDots = document.getElementById('grid-dots');
 const breadcrumbEl = document.getElementById('breadcrumb');
+const tabsEl = document.getElementById('deck-tabs');
 
 const TILE_PALETTE = ['#ff8a1e', '#3ecf8e', '#4ea1ff', '#ff5c8a', '#c792ea', '#ffd166', '#5ee6d0'];
 
@@ -106,7 +145,7 @@ const LIVE_FORMATS = {
   cpu: (s) => `${s.cpuPercent}%`,
   ram: (s) => `${s.ramPercent}%`,
   disk: (s) => `${s.diskFreeGB}GB`,
-  clock: () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }),
+  clock: () => new Date().toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }),
 };
 
 function buildLiveTag(source) {
@@ -114,6 +153,28 @@ function buildLiveTag(source) {
   span.className = 'tile-live';
   span.dataset.live = source;
   return span;
+}
+
+function paintScheduleTag(span) {
+  const paused = state.schedulePaused;
+  span.classList.toggle('paused', paused);
+  span.title = paused ? t('Horários pausados') : t('Roda às {hora}', { hora: span.dataset.time });
+  span.setAttribute('aria-label', paused ? t('Horários pausados') : t('Horário automático às {hora}', { hora: span.dataset.time }));
+}
+
+function buildScheduleTag(schedule) {
+  const span = document.createElement('span');
+  span.className = 'tile-sched';
+  span.dataset.time = schedule.time;
+  span.setAttribute('role', 'img');
+  span.append(icon('clock'));
+  paintScheduleTag(span);
+  return span;
+}
+
+export function setSchedulePaused(paused) {
+  state.schedulePaused = paused;
+  grid.querySelectorAll('.tile-sched').forEach(paintScheduleTag);
 }
 
 function applyLook(btn, item) {
@@ -201,12 +262,6 @@ function buildFsFolderTile(item, i) {
   return btn;
 }
 
-function parentPath(p) {
-  const trimmed = p.replace(/[\\/]+$/, '');
-  const idx = Math.max(trimmed.lastIndexOf('\\'), trimmed.lastIndexOf('/'));
-  return idx > 0 ? trimmed.slice(0, idx) : trimmed;
-}
-
 function buildFsBackTile() {
   const btn = document.createElement('button');
   btn.className = 'tile back-tile';
@@ -215,16 +270,17 @@ function buildFsBackTile() {
   iconWrap.textContent = '←';
   const label = document.createElement('span');
   label.className = 'tile-label';
-  label.textContent = 'VOLTAR';
+  label.textContent = t('VOLTAR');
   btn.append(iconWrap, label);
   btn.onclick = () => {
     haptic(15);
     const rootFolder = state.presets.find((p) => p.id === state.currentFolderId);
-    if (rootFolder && state.currentFsPath === rootFolder.path) {
+    const semBarra = (p) => p.replace(/[\\/]+$/, '');
+    if (rootFolder && semBarra(state.currentFsPath) === semBarra(rootFolder.path)) {
       state.currentFsPath = null;
       state.currentFolderId = rootFolder.parentId || null;
     } else {
-      state.currentFsPath = parentPath(state.currentFsPath);
+      state.currentFsPath = parentOf(state.currentFsPath);
     }
     renderGrid();
   };
@@ -291,45 +347,26 @@ function buildFsFileTile(entry, i) {
 
   btn.append(idx, iconWrap, label, fill);
 
-  let pressTimer = null;
-  let longPressed = false;
-  const startPress = () => {
-    longPressed = false;
-    btn.classList.add('pressing');
-    pressTimer = setTimeout(() => {
-      longPressed = true;
-      btn.classList.remove('pressing');
+  wirePress(btn, {
+    onHold: () => {
       haptic([30, 40, 30]);
       killFsFileAction(entry.path, btn);
-    }, 650);
-  };
-  const cancelPress = () => {
-    clearTimeout(pressTimer);
-    btn.classList.remove('pressing');
-  };
-  btn.addEventListener('mousedown', startPress);
-  btn.addEventListener('touchstart', startPress, { passive: true });
-  btn.addEventListener('mouseup', cancelPress);
-  btn.addEventListener('mouseleave', cancelPress);
-  btn.addEventListener('touchend', cancelPress);
-  btn.addEventListener('touchmove', cancelPress);
-  btn.addEventListener('contextmenu', (e) => e.preventDefault());
-
-  btn.onclick = async () => {
-    if (longPressed) return;
-    if (btn.classList.contains('loading')) return;
-    haptic(20);
-    btn.classList.add('firing', 'loading');
-    setTimeout(() => btn.classList.remove('firing'), 200);
-    try {
-      await api(`/fs/open`, { method: 'POST', body: JSON.stringify({ path: entry.path }) });
-      showToast('OK — aberto.');
-    } catch (e) {
-      showToast(`Erro abrindo: ${e.message}`, false);
-    } finally {
-      btn.classList.remove('loading');
-    }
-  };
+    },
+    onTap: async () => {
+      if (btn.classList.contains('loading')) return;
+      haptic(20);
+      btn.classList.add('firing', 'loading');
+      setTimeout(() => btn.classList.remove('firing'), 200);
+      try {
+        await api(`/fs/open`, { method: 'POST', body: JSON.stringify({ path: entry.path }) });
+        showToast(t('OK, aberto.'));
+      } catch (e) {
+        showToast(t('Erro abrindo: {erro}', { erro: e.message }), false);
+      } finally {
+        btn.classList.remove('loading');
+      }
+    },
+  });
   return btn;
 }
 
@@ -338,9 +375,9 @@ async function killFsFileAction(filePath, btn) {
   setTimeout(() => btn.classList.remove('killed'), 300);
   try {
     const result = await api(`/fs/kill`, { method: 'POST', body: JSON.stringify({ path: filePath }) });
-    showToast(result.ok ? 'Encerrado.' : result.error || 'Nada rodando pra encerrar', result.ok);
+    showToast(result.ok ? t('Encerrado.') : result.error ? bodyText(result) : t('Nada rodando pra encerrar'), result.ok);
   } catch (e) {
-    showToast(`Erro encerrando: ${e.message}`, false);
+    showToast(t('Erro encerrando: {erro}', { erro: e.message }), false);
   }
 }
 
@@ -352,7 +389,7 @@ function buildBackTile() {
   iconWrap.textContent = '←';
   const label = document.createElement('span');
   label.className = 'tile-label';
-  label.textContent = 'VOLTAR';
+  label.textContent = t('VOLTAR');
   btn.append(iconWrap, label);
   btn.onclick = () => {
     haptic(15);
@@ -490,53 +527,24 @@ function buildTile(preset, i) {
 
   btn.append(idx, iconWrap, label, fill);
   if (preset.liveSource) btn.append(buildLiveTag(preset.liveSource));
+  if (preset.schedule) btn.append(buildScheduleTag(preset.schedule));
   applyLook(btn, preset);
   if (preset.pinned) btn.classList.add('pinned');
 
-  let pressTimer = null;
-  let longPressed = false;
-  const startPress = () => {
-    longPressed = false;
-    btn.classList.add('pressing');
-    pressTimer = setTimeout(() => {
-      longPressed = true;
-      btn.classList.remove('pressing');
+  btn.dataset.hold = '1';
+  wirePress(btn, {
+    hasDouble: !!preset.doubleSteps?.length,
+    onHold: () => {
       haptic([30, 40, 30]);
       killPresetAction(preset.id, btn);
-    }, 650);
-  };
-  const cancelPress = () => {
-    clearTimeout(pressTimer);
-    btn.classList.remove('pressing');
-  };
-  btn.addEventListener('mousedown', startPress);
-  btn.addEventListener('touchstart', startPress, { passive: true });
-  btn.addEventListener('mouseup', cancelPress);
-  btn.addEventListener('mouseleave', cancelPress);
-  btn.addEventListener('touchend', cancelPress);
-  btn.addEventListener('touchmove', cancelPress);
-  btn.addEventListener('contextmenu', (e) => e.preventDefault());
-  let tapTimer = null;
-  btn.onclick = () => {
-    if (longPressed) return;
-    if (!preset.doubleSteps?.length) {
+    },
+    onTap: async (variant) => {
       haptic(20);
-      runPreset(preset.id, btn);
-      return;
-    }
-    if (tapTimer) {
-      clearTimeout(tapTimer);
-      tapTimer = null;
-      haptic(20);
-      runPreset(preset.id, btn, 'double');
-      return;
-    }
-    tapTimer = setTimeout(() => {
-      tapTimer = null;
-      haptic(20);
-      runPreset(preset.id, btn);
-    }, 280);
-  };
+      const ask = runConfirm(preset, variant);
+      if (ask && !(await confirmDialog(ask.message, ask))) return;
+      runPreset(preset.id, btn, variant);
+    },
+  });
   return btn;
 }
 
@@ -559,7 +567,7 @@ function paginate(tiles) {
       tile.dataset.shape = `${w}x${h}`;
       tile.style.gridColumn = `span ${w}`;
       tile.style.gridRow = `span ${h}`;
-      if (tile.classList.contains('widget-tile')) addResizeHandle(tile);
+      if (tile.classList.contains('widget-tile') && !blockedByLock(editLocked(), 'resize')) addResizeHandle(tile);
       page.appendChild(tile);
     }
     grid.appendChild(page);
@@ -582,7 +590,7 @@ function paginate(tiles) {
       const dot = document.createElement('button');
       dot.type = 'button';
       dot.className = 'dot' + (p === startPage ? ' active' : '');
-      dot.setAttribute('aria-label', `Página ${p + 1} de ${pageCount}`);
+      dot.setAttribute('aria-label', t('Página {atual} de {total}', { atual: p + 1, total: pageCount }));
       dot.onclick = () => grid.scrollTo({ left: p * grid.clientWidth, behavior: 'smooth' });
       gridDots.appendChild(dot);
     }
@@ -592,6 +600,73 @@ function paginate(tiles) {
     };
   } else {
     grid.onscroll = null;
+  }
+}
+
+export function openTab(id, fsPath = null) {
+  haptic(15);
+  state.currentFolderId = id;
+  state.currentFsPath = fsPath;
+  state.autoSwitched = false;
+  renderGrid();
+}
+
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+export async function revealTile(folderId, presetId) {
+  state.currentFolderId = folderId;
+  state.currentFsPath = null;
+  state.autoSwitched = false;
+  await renderGrid();
+  const tile = grid.querySelector(`.tile[data-preset-id="${CSS.escape(presetId)}"]`);
+  if (!tile) return;
+  const page = [...grid.querySelectorAll('.grid-page')].indexOf(tile.parentElement);
+  grid.scrollTo({ left: page * grid.clientWidth, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+  tile.classList.add('search-hit');
+  if (!reducedMotion.matches) {
+    tile.animate([{ transform: 'none' }, { transform: 'scale(1.06)' }, { transform: 'none' }], { duration: 500, iterations: 4, easing: 'ease-in-out' });
+  }
+  setTimeout(() => tile.classList.remove('search-hit'), 2000);
+}
+
+export async function newTab() {
+  const tab = await askNewTab();
+  if (!tab) return;
+  if (!state.presets.some((p) => p.id === tab.id)) state.presets.push(tab);
+  openTab(tab.id);
+}
+
+function renderTabs() {
+  const tabs = tabsOf(state.presets);
+  const activeId = tabIdOf(state.presets, state.currentFolderId);
+  if (activeId) sessionStorage.setItem('rigdeck.tab', activeId);
+  else sessionStorage.removeItem('rigdeck.tab');
+
+  const scroll = tabsEl.scrollLeft;
+  tabsEl.classList.toggle('single', !tabs.length);
+  const buttons = [{ id: null, name: t('Início') }, ...tabs].map((tab) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'deck-tab';
+    btn.textContent = tabLabel(tab);
+    if (tab.id) btn.dataset.tabId = tab.id;
+    if (tab.id === activeId) btn.setAttribute('aria-current', 'page');
+    btn.onclick = () => openTab(tab.id);
+    return btn;
+  });
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.className = 'deck-tab add';
+  add.title = t('Nova aba');
+  add.setAttribute('aria-label', t('Nova aba'));
+  add.append(icon('plus'));
+  add.onclick = newTab;
+  const addTab = blockedByLock(editLocked(), 'add-tab') ? [] : [add];
+  tabsEl.replaceChildren(...buttons, ...addTab);
+  tabsEl.scrollLeft = scroll;
+  const active = tabsEl.querySelector('[aria-current]');
+  if (active.offsetLeft < tabsEl.scrollLeft || active.offsetLeft + active.offsetWidth > tabsEl.scrollLeft + tabsEl.clientWidth) {
+    tabsEl.scrollLeft = active.offsetLeft - 24;
   }
 }
 
@@ -605,7 +680,7 @@ async function renderFsLevel() {
     const res = await api(`/fs/list?path=${encodeURIComponent(state.currentFsPath)}`);
     entries = res.entries;
   } catch (e) {
-    showToast(`Erro lendo pasta: ${e.message}`, false);
+    showToast(t('Erro lendo pasta: {erro}', { erro: e.message }), false);
   }
 
   const tiles = [buildFsBackTile(), ...entries.map((entry, i) => (entry.isDir ? buildFsDirTile(entry, i) : buildFsFileTile(entry, i)))];
@@ -639,6 +714,11 @@ function slideFrom(before) {
 }
 
 export async function renderGrid({ animate = false } = {}) {
+  if (state.currentFolderId && !state.presets.some((p) => p.id === state.currentFolderId)) {
+    state.currentFolderId = null;
+    state.currentFsPath = null;
+  }
+  renderTabs();
   const place = `${state.currentFolderId}|${state.currentFsPath}`;
   const samePlace = place === lastPlace;
   pendingPage = samePlace && grid.clientWidth ? Math.round(grid.scrollLeft / grid.clientWidth) : 0;
@@ -658,7 +738,7 @@ export async function renderGrid({ animate = false } = {}) {
   const currentFolder = state.currentFolderId ? state.presets.find((p) => p.id === state.currentFolderId) : null;
 
   breadcrumbEl.innerHTML = '';
-  if (currentFolder) {
+  if (currentFolder && !isTab(currentFolder)) {
     breadcrumbEl.style.display = 'block';
     breadcrumbEl.textContent = `📁 ${currentFolder.name}`;
   } else {
@@ -668,7 +748,24 @@ export async function renderGrid({ animate = false } = {}) {
   if (!here.length && !currentFolder) {
     const hint = document.createElement('div');
     hint.className = 'empty-hint';
-    hint.textContent = 'Nenhum botão ainda. Toque em ⚙ para criar o primeiro.';
+    hint.textContent = t('Nenhum botão ainda. Toque em ⚙ para criar o primeiro.');
+    if (!blockedByLock(editLocked(), 'add-button')) {
+      const kits = document.createElement('a');
+      kits.className = 'btn-ghost small';
+      kits.href = '/config/#kits';
+      kits.textContent = t('Kits prontos');
+      hint.append(kits);
+    }
+    grid.appendChild(hint);
+    return;
+  }
+
+  if (!here.length && isTab(currentFolder)) {
+    const canAdd = !blockedByLock(editLocked(), 'add-button');
+    const hint = document.createElement(canAdd ? 'a' : 'div');
+    hint.className = 'empty-hint';
+    if (canAdd) hint.href = `/config/?add=1&folder=${currentFolder.id}`;
+    hint.textContent = canAdd ? t('Aba vazia. Toque aqui para colocar botões nela.') : t('Aba vazia.');
     grid.appendChild(hint);
     return;
   }
@@ -680,12 +777,13 @@ export async function renderGrid({ animate = false } = {}) {
     if (item.kind === 'widget') return buildWidgetTile(item, i);
     return buildTile(item, i);
   });
-  if (currentFolder) tiles.unshift(buildBackTile());
+  if (currentFolder && !isTab(currentFolder)) tiles.unshift(buildBackTile());
 
   paginate(tiles);
   refreshWidgetTiles();
   applyRunning();
   applyStates();
+  applyAlt();
   refreshLiveTiles();
   if (before) slideFrom(before);
 }
@@ -714,6 +812,24 @@ export function setTileStates(s) {
   applyStates();
 }
 
+let altIds = new Set();
+
+function applyAlt() {
+  grid.querySelectorAll('.tile[data-preset-id]').forEach((tile) => {
+    const preset = state.presets.find((p) => p.id === tile.dataset.presetId);
+    if (!preset?.altSteps?.length) return;
+    const on = altIds.has(preset.id);
+    tile.classList.toggle('alt-on', on);
+    tile.setAttribute('aria-pressed', String(on));
+    tile.querySelector('.tile-label').textContent = on && preset.altName ? preset.altName : preset.name;
+  });
+}
+
+export function setAltIds(ids) {
+  altIds = new Set(ids || []);
+  applyAlt();
+}
+
 export function refreshLiveTiles() {
   const s = getLastStats();
   grid.querySelectorAll('.tile-live').forEach((el) => {
@@ -733,6 +849,8 @@ export async function pollRunning() {
   }
 }
 
+const stepText = (entry) => (entry.stepKey ? t(entry.stepKey, entry.stepVars) : entry.step);
+
 async function runPreset(id, btn, variant) {
   if (btn.classList.contains('loading')) return;
   btn.classList.add('firing', 'loading');
@@ -740,7 +858,7 @@ async function runPreset(id, btn, variant) {
   const query = variant === 'double' ? '?variant=double' : '';
   try {
     const res = await fetch(`/api/presets/${id}/run${query}`, { method: 'POST' });
-    if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+    if (!res.ok) throw new Error(await failureText(res));
 
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
@@ -757,22 +875,23 @@ async function runPreset(id, btn, variant) {
         buffer = buffer.slice(nlIndex + 1);
         if (!line.trim()) continue;
         const msg = JSON.parse(line);
-        if (msg.type === 'error') throw new Error(msg.error);
+        if (msg.type === 'error') throw new Error(bodyText(msg));
         if (msg.type === 'done') {
           finalResults = msg.results;
         } else if (msg.type === 'step' && msg.total > 1) {
-          showToast(`Passo ${msg.index + 1}/${msg.total}: ${msg.ok ? 'OK' : 'FALHOU'} — ${msg.step}`, msg.ok);
+          const result = msg.ok ? t('OK') : t('FALHOU');
+          showToast(t('Passo {atual}/{total}: {resultado}: {passo}', { atual: msg.index + 1, total: msg.total, resultado: result, passo: stepText(msg) }), msg.ok);
         }
       }
     }
 
     const failed = (finalResults || []).filter((r) => !r.ok);
     showToast(
-      failed.length ? `FALHOU: ${failed.map((f) => f.step + ' - ' + f.error).join('; ')}` : 'OK — disparado.',
+      failed.length ? t('FALHOU: {detalhes}', { detalhes: failed.map((f) => stepText(f) + ' - ' + bodyText(f)).join('; ') }) : t('OK, disparado.'),
       !failed.length
     );
   } catch (e) {
-    showToast(`PC OFFLINE OU ERRO: ${e.message}`, false);
+    showToast(t('PC OFFLINE OU ERRO: {erro}', { erro: e.message }), false);
   } finally {
     btn.classList.remove('loading');
   }
@@ -784,13 +903,14 @@ async function killPresetAction(id, btn) {
   try {
     const { results } = await api(`/presets/${id}/kill`, { method: 'POST' });
     const closed = results.filter((r) => r.ok).length;
-    showToast(closed ? `Encerrado (${closed}/${results.length})` : 'Nada rodando pra encerrar', closed > 0);
+    showToast(closed ? t('Encerrado ({fechados}/{total})', { fechados: closed, total: results.length }) : t('Nada rodando pra encerrar'), closed > 0);
   } catch (e) {
-    showToast(`PC OFFLINE OU ERRO: ${e.message}`, false);
+    showToast(t('PC OFFLINE OU ERRO: {erro}', { erro: e.message }), false);
   }
 }
 
 export const resizeTile = enableTileResize(grid, {
+  blocked: () => blockedByLock(editLocked(), 'resize'),
   metrics: () => ({ tileW: currentLayout.tileW, tileH: currentLayout.tileH, gap: currentLayout.gap, maxRows: currentLayout.rows }),
   onResize: async (id, size) => {
     const preset = state.presets.find((p) => p.id === id);
@@ -803,15 +923,20 @@ export const resizeTile = enableTileResize(grid, {
     } catch (e) {
       preset.size = previous;
       renderGrid({ animate: true });
-      showToast(`Erro mudando o tamanho: ${e.message}`, false);
+      showToast(t('Erro mudando o tamanho: {erro}', { erro: e.message }), false);
     }
   },
 });
 
 enableTileDrag(grid, {
   getParentId: () => state.currentFolderId,
+  blocked: () => blockedByLock(editLocked(), 'move'),
   onReordered: (list) => {
     if (list) state.presets = list;
     renderGrid();
   },
+});
+
+window.addEventListener('storage', (e) => {
+  if (e.key === EDIT_LOCK_KEY) renderGrid();
 });

@@ -1,17 +1,19 @@
 import { api } from './api.js';
+import { t } from './i18n.js';
 import { state } from './state.js';
 import { showToast } from './toast.js';
 import { openModal } from './picker.js';
 import { confirmDialog } from './confirm.js';
 import { icon } from './icon.js';
 import { useProfileTheme } from './theme.js';
+import { blockedByLock, readEditLock } from './edit-lock-core.js';
 
 const button = document.getElementById('profile-btn');
 const label = document.getElementById('profile-name');
 let data = { active: 'default', profiles: [] };
 
 const make = (tag, className, text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
-const buttonsText = (n) => `${n} ${n === 1 ? 'botão' : 'botões'}`;
+const buttonsText = (n) => (n === 1 ? t('1 botão') : t('{total} botões', { total: n }));
 
 export async function loadProfiles() {
   data = await api('/profiles');
@@ -27,34 +29,59 @@ export function otherProfiles() {
 }
 
 function fail(e) {
-  showToast(`Erro no perfil: ${e.message}`, false);
+  showToast(t('Erro no perfil: {erro}', { erro: e.message }), false);
+}
+
+function profileDialog({ title, hint, okLabel, name = '', copy = false }) {
+  const modal = openModal(title, hint);
+  const input = make('input', 'picker-search');
+  input.placeholder = t('Nome do perfil');
+  input.maxLength = 40;
+  input.value = name;
+  input.setAttribute('aria-label', t('Nome do perfil'));
+  const box = copy ? Object.assign(document.createElement('input'), { type: 'checkbox' }) : null;
+  const cancel = make('button', 'btn-ghost', t('CANCELAR'));
+  cancel.type = 'button';
+  cancel.onclick = () => modal.finish(null);
+  const ok = make('button', 'btn-solid', okLabel);
+  ok.type = 'button';
+  const submit = () => input.value.trim() && modal.finish({ name: input.value.trim(), copyCurrent: box?.checked === true });
+  ok.onclick = submit;
+  input.onkeydown = (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    submit();
+  };
+  if (box) {
+    const copyLabel = make('label', 'profile-copy');
+    copyLabel.append(box, ' ' + t('Começar com uma cópia dos botões atuais'));
+    modal.body.append(input, copyLabel);
+  } else {
+    modal.body.append(input);
+  }
+  modal.footer.append(cancel, ok);
+  input.focus();
+  input.select();
+  return modal.result;
 }
 
 async function askNewProfile() {
-  const modal = openModal('Novo perfil', 'Um conjunto separado de botões, por exemplo Trabalho, Jogos ou Stream.');
-  const input = make('input', 'picker-search');
-  input.placeholder = 'Nome do perfil';
-  input.maxLength = 40;
-  input.setAttribute('aria-label', 'Nome do perfil');
-  const copy = make('label', 'profile-copy');
-  const box = Object.assign(document.createElement('input'), { type: 'checkbox' });
-  copy.append(box, ' Começar com uma cópia dos botões atuais');
-  const cancel = make('button', 'btn-ghost', 'CANCELAR');
-  cancel.type = 'button';
-  cancel.onclick = () => modal.finish(null);
-  const ok = make('button', 'btn-solid', 'CRIAR');
-  ok.type = 'button';
-  const submit = () => input.value.trim() && modal.finish({ name: input.value.trim(), copyCurrent: box.checked });
-  ok.onclick = submit;
-  input.onkeydown = (e) => e.key === 'Enter' && submit();
-  modal.body.append(input, copy);
-  modal.footer.append(cancel, ok);
-  input.focus();
-  const result = await modal.result;
+  const result = await profileDialog({ title: t('Novo perfil'), hint: t('Um conjunto separado de botões, por exemplo Trabalho, Jogos ou Stream.'), okLabel: t('CRIAR'), copy: true });
   if (!result) return;
   try {
     await api('/profiles', { method: 'POST', body: JSON.stringify(result) });
-    showToast(`Perfil "${result.name}" criado e ativado.`);
+    showToast(t('Perfil "{nome}" criado e ativado.', { nome: result.name }));
+  } catch (e) {
+    fail(e);
+  }
+}
+
+async function renameProfile(profile) {
+  const result = await profileDialog({ title: t('Renomear perfil'), hint: t('Novo nome para "{nome}".', { nome: profile.name }), okLabel: t('SALVAR'), name: profile.name });
+  if (!result) return;
+  try {
+    await api(`/profiles/${profile.id}`, { method: 'PUT', body: JSON.stringify({ name: result.name }) });
+    showToast(t('Perfil renomeado para "{nome}".', { nome: result.name }));
   } catch (e) {
     fail(e);
   }
@@ -66,7 +93,8 @@ export async function openProfiles() {
   } catch (e) {
     return fail(e);
   }
-  const modal = openModal('Perfis', 'Toque num perfil para trocar em todos os aparelhos.');
+  const modal = openModal(t('Perfis'), t('Toque num perfil para trocar em todos os aparelhos.'));
+  const writeLocked = blockedByLock(readEditLock(localStorage), 'profile-write');
   const list = make('div', 'profile-list');
   for (const profile of data.profiles) {
     const row = make('div', 'profile-row' + (profile.id === data.active ? ' active' : ''));
@@ -85,13 +113,22 @@ export async function openProfiles() {
       }
     };
     row.append(pick);
-    if (profile.id !== 'default') {
+    const rename = make('button', 'btn-ghost icon-only');
+    rename.type = 'button';
+    rename.setAttribute('aria-label', t('Renomear o perfil {nome}', { nome: profile.name }));
+    rename.append(icon('pencil'));
+    rename.onclick = () => {
+      modal.finish(null);
+      renameProfile(profile);
+    };
+    if (!writeLocked) row.append(rename);
+    if (profile.id !== 'default' && !writeLocked) {
       const del = make('button', 'btn-ghost icon-only');
       del.type = 'button';
-      del.setAttribute('aria-label', `Apagar o perfil ${profile.name}`);
+      del.setAttribute('aria-label', t('Apagar o perfil {nome}', { nome: profile.name }));
       del.append(icon('trash-2'));
       del.onclick = async () => {
-        if (!(await confirmDialog(`Apagar o perfil "${profile.name}"? Os botões dele ficam guardados num arquivo de backup.`, { okLabel: 'Apagar', danger: true }))) return;
+        if (!(await confirmDialog(t('Apagar o perfil "{nome}"? Os botões dele ficam guardados num arquivo de backup.', { nome: profile.name }), { okLabel: t('Apagar'), danger: true }))) return;
         modal.finish(null);
         try {
           await api(`/profiles/${profile.id}`, { method: 'DELETE' });
@@ -103,22 +140,22 @@ export async function openProfiles() {
     }
     list.append(row);
   }
-  const add = make('button', 'btn-solid', '+ NOVO PERFIL');
+  const add = make('button', 'btn-solid', t('+ NOVO PERFIL'));
   add.type = 'button';
   add.onclick = () => {
     modal.finish(null);
     askNewProfile();
   };
-  const close = make('button', 'btn-ghost', 'FECHAR');
+  const close = make('button', 'btn-ghost', t('FECHAR'));
   close.type = 'button';
   close.onclick = () => modal.finish(null);
   modal.body.append(list);
-  modal.footer.append(close, add);
+  modal.footer.append(close, ...(writeLocked ? [] : [add]));
 }
 
 export async function copyToProfile(preset) {
   const targets = otherProfiles();
-  const modal = openModal('Copiar para outro perfil', `"${preset.name}" vai para a primeira página do perfil escolhido.`);
+  const modal = openModal(t('Copiar para outro perfil'), t('"{nome}" vai para a primeira página do perfil escolhido.', { nome: preset.name }));
   const list = make('div', 'profile-list');
   for (const profile of targets) {
     const pick = make('button', 'profile-pick');
@@ -127,7 +164,7 @@ export async function copyToProfile(preset) {
     pick.onclick = () => modal.finish(profile);
     list.append(pick);
   }
-  const cancel = make('button', 'btn-ghost', 'CANCELAR');
+  const cancel = make('button', 'btn-ghost', t('CANCELAR'));
   cancel.type = 'button';
   cancel.onclick = () => modal.finish(null);
   modal.body.append(list);
@@ -136,16 +173,20 @@ export async function copyToProfile(preset) {
   if (!target) return;
   try {
     await api(`/presets/${preset.id}/copy`, { method: 'POST', body: JSON.stringify({ profileId: target.id }) });
-    showToast(`"${preset.name}" copiado para ${target.name}.`);
+    showToast(t('"{nome}" copiado para {perfil}.', { nome: preset.name, perfil: target.name }));
   } catch (e) {
     fail(e);
   }
 }
 
-export function onProfileChanged() {
-  state.currentFolderId = null;
-  state.currentFsPath = null;
-  return loadProfiles();
+export async function onProfileChanged() {
+  const before = data.active;
+  const loaded = await loadProfiles();
+  if (loaded.active !== before) {
+    state.currentFolderId = null;
+    state.currentFsPath = null;
+  }
+  return loaded;
 }
 
 button.onclick = openProfiles;

@@ -2,6 +2,7 @@ const toast = document.getElementById('toast');
 let hideTimer = null;
 
 export function showToast(text, ok = true) {
+  document.dispatchEvent(new Event('deck:notice'));
   clearTimeout(hideTimer);
   toast.innerHTML = '';
   toast.textContent = text;
@@ -11,6 +12,7 @@ export function showToast(text, ok = true) {
 }
 
 export function showActionToast(text, actionLabel, onAction, duration = 6000) {
+  document.dispatchEvent(new Event('deck:notice'));
   clearTimeout(hideTimer);
   toast.innerHTML = '';
   toast.className = 'action';

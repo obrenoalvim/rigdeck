@@ -36,6 +36,7 @@ export const state = {
   programsByTarget: {},
   programsByProcessName: {},
   presets: [],
+  presetsStale: false,
   obsScenes: [],
   editingId: null,
   steps: [],
@@ -43,5 +44,7 @@ export const state = {
   currentFsPath: null,
   collapsedFolders: loadCollapsedFolders(),
   autoSwitched: false,
+  beforeAutoSwitch: null,
   visibleStats: loadVisibleStats(),
+  schedulePaused: false,
 };

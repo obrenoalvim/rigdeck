@@ -1,4 +1,6 @@
-export function confirmDialog(message, { okLabel = 'Confirmar', danger = false } = {}) {
+import { t } from './i18n.js';
+
+export function confirmDialog(message, { okLabel = t('Confirmar'), danger = false } = {}) {
   const dialog = document.createElement('dialog');
   dialog.className = 'confirm-dialog';
   const text = Object.assign(document.createElement('p'), { textContent: message });
@@ -8,7 +10,7 @@ export function confirmDialog(message, { okLabel = 'Confirmar', danger = false }
     b.onclick = () => dialog.close(value);
     return b;
   };
-  const cancel = button('Cancelar', 'btn-ghost', '');
+  const cancel = button(t('Cancelar'), 'btn-ghost', '');
   actions.append(cancel, button(okLabel, danger ? 'btn-solid danger' : 'btn-solid', 'ok'));
   dialog.append(text, actions);
   dialog.addEventListener('click', (e) => {

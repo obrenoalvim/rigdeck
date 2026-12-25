@@ -1,5 +1,6 @@
 export function createLatestSender(send, onError) {
   const slots = new Map();
+  let revision = 0;
 
   const settle = (key) => {
     const slot = slots.get(key);
@@ -20,6 +21,7 @@ export function createLatestSender(send, onError) {
 
   return {
     set(key, value) {
+      revision++;
       const slot = slots.get(key);
       if (slot) {
         slot.next = { value };
@@ -30,6 +32,9 @@ export function createLatestSender(send, onError) {
     },
     busy() {
       return slots.size > 0;
+    },
+    revision() {
+      return revision;
     },
   };
 }

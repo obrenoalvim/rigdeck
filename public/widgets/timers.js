@@ -1,16 +1,25 @@
-import { registerWidget, openWidgetPanel } from './registry.js';
-import { formatClock, elapsed, start, pause, reset, remaining, pomodoroAt, POMODORO } from './time-core.js';
+import { api } from '../api.js';
+import { state } from '../state.js';
+import { registerWidget, openWidgetPanel, refreshWidgetTiles } from './registry.js';
+import { formatClock, elapsed, start, pause, reset, remaining, pomodoroAt, pomodoroTimes, isPomodoroValue, POMODORO_LIMITS } from './time-core.js';
 import { showToast } from '../toast.js';
+import { t } from '../i18n.js';
 
 const MIN = 60000;
 const LAPS_MAX = 20;
 const DOUBLE_TAP_MS = 400;
 const TIMER_CHOICES = [1, 3, 5, 10, 15, 30];
+const pomodoroFields = () => [
+  ['focus', t('Foco (min)')],
+  ['short', t('Pausa curta (min)')],
+  ['long', t('Pausa longa (min)')],
+  ['cycle', t('Focos até a pausa longa')],
+];
 const PANEL_MS = 100;
 
 const key = (id) => `rigdeck.widget.${id}`;
 
-function readState(id, fallback) {
+export function readState(id, fallback) {
   try {
     return JSON.parse(localStorage.getItem(key(id))) ?? fallback;
   } catch {
@@ -18,7 +27,7 @@ function readState(id, fallback) {
   }
 }
 
-function writeState(id, value) {
+export function writeState(id, value) {
   localStorage.setItem(key(id), JSON.stringify(value));
 }
 
@@ -44,12 +53,12 @@ function setTileAlarm(face, on) {
 
 let audioCtx = null;
 
-function ensureAudio() {
+export function ensureAudio() {
   audioCtx ??= new AudioContext();
   audioCtx.resume?.();
 }
 
-function beeps(count) {
+export function beeps(count) {
   if (!audioCtx) return;
   for (let i = 0; i < count; i++) {
     const t = audioCtx.currentTime + i * 0.35;
@@ -64,7 +73,7 @@ function beeps(count) {
   }
 }
 
-function alertUser(beepCount, message) {
+export function alertUser(beepCount, message) {
   beeps(beepCount);
   navigator.vibrate?.([200, 100, 200, 100, 200]);
   showToast(message);
@@ -83,13 +92,13 @@ function paintStopwatch(face, preset) {
   const ms = elapsed(s, Date.now());
   const { value, sub } = faceParts(face);
   setText(value, formatClock(ms));
-  setText(sub, s.running ? 'rodando' : ms === 0 ? 'parado' : 'segure p/ zerar');
+  setText(sub, s.running ? t('rodando') : ms === 0 ? t('parado') : t('segure p/ zerar'));
 }
 
 function stopwatchHold(preset, tile) {
   writeState(preset.id, { ...reset(), laps: [] });
   paintStopwatch(tile.querySelector('.widget-face'), preset);
-  showToast('Zerado.');
+  showToast(t('Zerado.'));
 }
 
 function stopwatchTap(preset, tile) {
@@ -108,8 +117,8 @@ function stopwatchTap(preset, tile) {
 function openStopwatchPanel(host, preset) {
   const big = el('div', 'widget-big');
   const toggleBtn = el('button', 'btn-solid');
-  const lapBtn = el('button', 'btn-ghost', 'VOLTA');
-  const resetBtn = el('button', 'btn-ghost', 'ZERAR');
+  const lapBtn = el('button', 'btn-ghost', t('VOLTA'));
+  const resetBtn = el('button', 'btn-ghost', t('ZERAR'));
   const actions = el('div', 'widget-actions');
   actions.append(toggleBtn, lapBtn, resetBtn);
   const list = el('ol', 'widget-laps');
@@ -117,13 +126,13 @@ function openStopwatchPanel(host, preset) {
 
   const renderLaps = (laps) => {
     list.replaceChildren(
-      ...[...laps].reverse().map((ms, i) => el('li', null, `Volta ${laps.length - i} · ${formatClock(ms, { tenths: true })}`))
+      ...[...laps].reverse().map((ms, i) => el('li', null, t('Volta {numero} · {tempo}', { numero: laps.length - i, tempo: formatClock(ms, { tenths: true }) })))
     );
   };
   const show = () => {
     const s = stopwatchState(preset.id);
     big.textContent = formatClock(elapsed(s, Date.now()), { tenths: true });
-    toggleBtn.textContent = s.running ? 'PAUSAR' : 'INICIAR';
+    toggleBtn.textContent = s.running ? t('PAUSAR') : t('INICIAR');
   };
 
   toggleBtn.onclick = () => {
@@ -158,7 +167,7 @@ function settleTimer(preset, s, now) {
   if (!s.running || remaining(s.minutes * MIN, s, now) > 0) return s;
   const done = { ...pause(s, now), minutes: s.minutes, alarm: true };
   writeState(preset.id, done);
-  alertUser(3, 'Tempo esgotado!');
+  alertUser(3, t('Tempo esgotado!'));
   return done;
 }
 
@@ -167,14 +176,14 @@ function paintTimer(face, preset) {
   const s = settleTimer(preset, timerState(preset), now);
   const { value, sub } = faceParts(face);
   setText(value, formatClock(remaining(s.minutes * MIN, s, now)));
-  setText(sub, `de ${s.minutes} min`);
+  setText(sub, t('de {total} min', { total: s.minutes }));
   setTileAlarm(face, s.alarm);
 }
 
 function timerHold(preset, tile) {
   writeState(preset.id, { ...reset(), minutes: timerState(preset).minutes, alarm: false });
   paintTimer(tile.querySelector('.widget-face'), preset);
-  showToast('Zerado.');
+  showToast(t('Zerado.'));
 }
 
 function timerTap(preset, tile) {
@@ -201,11 +210,11 @@ function openTimerPanel(host, preset) {
   input.min = '1';
   input.max = '180';
   input.step = '1';
-  input.setAttribute('aria-label', 'Minutos');
-  const field = el('label', 'widget-field', 'Minutos ');
+  input.setAttribute('aria-label', t('Minutos'));
+  const field = el('label', 'widget-field', `${t('Minutos')} `);
   field.append(input);
   const toggleBtn = el('button', 'btn-solid');
-  const resetBtn = el('button', 'btn-ghost', 'ZERAR');
+  const resetBtn = el('button', 'btn-ghost', t('ZERAR'));
   const actions = el('div', 'widget-actions');
   actions.append(toggleBtn, resetBtn);
   host.append(big, chips, field, actions);
@@ -214,7 +223,7 @@ function openTimerPanel(host, preset) {
     const now = Date.now();
     const s = settleTimer(preset, timerState(preset), now);
     big.textContent = formatClock(remaining(s.minutes * MIN, s, now));
-    toggleBtn.textContent = s.running ? 'PAUSAR' : 'INICIAR';
+    toggleBtn.textContent = s.running ? t('PAUSAR') : t('INICIAR');
     for (const [m, b] of chipBtns) {
       b.classList.toggle('active', m === s.minutes);
       b.setAttribute('aria-pressed', String(m === s.minutes));
@@ -231,7 +240,7 @@ function openTimerPanel(host, preset) {
     const m = Number(input.value);
     if (Number.isInteger(m) && m >= 1 && m <= 180) setMinutes(m);
     else {
-      showToast('Use de 1 a 180 minutos.', false);
+      showToast(t('Use de 1 a 180 minutos.'), false);
       show();
     }
   };
@@ -258,17 +267,25 @@ function openTimerPanel(host, preset) {
 }
 
 const pomodoroState = (id) => readState(id, reset());
+const presetNow = (preset) => state.presets.find((p) => p.id === preset.id) ?? preset;
+const timesOf = (preset) => pomodoroTimes(presetNow(preset).widget?.options);
 
-function phaseLabel(p) {
-  if (p.phase === 'focus') return `Foco ${p.index + 1}/${POMODORO.cycle}`;
-  return p.phase === 'short' ? 'Pausa' : 'Pausa longa';
+function phaseLabel(p, cycle) {
+  if (p.phase === 'focus') return t('Foco {atual}/{total}', { atual: p.index + 1, total: cycle });
+  return p.phase === 'short' ? t('Pausa') : t('Pausa longa');
 }
 
 function settlePomodoro(preset, s, now) {
-  const p = pomodoroAt(elapsed(s, now));
+  const times = timesOf(preset);
+  const timesKey = JSON.stringify(times);
+  if ((s.timesKey ?? JSON.stringify(pomodoroTimes())) !== timesKey) {
+    writeState(preset.id, { ...reset(), timesKey });
+    return pomodoroAt(0, times);
+  }
+  const p = pomodoroAt(elapsed(s, now), times);
   const phaseKey = `${p.phase}:${p.index}`;
   if (s.phaseKey === phaseKey) return p;
-  if (s.phaseKey !== undefined) alertUser(2, p.phase === 'focus' ? 'Hora de focar' : 'Hora da pausa');
+  if (s.phaseKey !== undefined) alertUser(2, p.phase === 'focus' ? t('Hora de focar') : t('Hora da pausa'));
   writeState(preset.id, { ...s, phaseKey });
   return p;
 }
@@ -277,39 +294,102 @@ function paintPomodoro(face, preset) {
   const p = settlePomodoro(preset, pomodoroState(preset.id), Date.now());
   const { value, sub } = faceParts(face);
   setText(value, formatClock(p.remainingMs));
-  setText(sub, phaseLabel(p));
+  setText(sub, phaseLabel(p, timesOf(preset).cycle));
 }
 
 function pomodoroHold(preset, tile) {
   writeState(preset.id, reset());
   paintPomodoro(tile.querySelector('.widget-face'), preset);
-  showToast('Zerado.');
+  showToast(t('Zerado.'));
 }
 
 function openPomodoroPanel(host, preset) {
+  host.classList.add('widget-col');
   const big = el('div', 'widget-big');
   const sub = el('div', 'widget-sub');
   const toggleBtn = el('button', 'btn-solid');
-  const resetBtn = el('button', 'btn-ghost', 'ZERAR');
-  const skipBtn = el('button', 'btn-ghost', 'PULAR FASE');
+  const resetBtn = el('button', 'btn-ghost', t('ZERAR'));
+  const skipBtn = el('button', 'btn-ghost', t('PULAR FASE'));
   const actions = el('div', 'widget-actions');
   actions.append(toggleBtn, resetBtn, skipBtn);
-  host.append(big, sub, actions);
+
+  const fields = {};
+  const timesBox = el('div', 'pomodoro-times');
+  for (const [key, label] of pomodoroFields()) {
+    const input = el('input');
+    input.type = 'number';
+    input.inputMode = 'numeric';
+    input.step = '1';
+    input.min = String(POMODORO_LIMITS[key][0]);
+    input.max = String(POMODORO_LIMITS[key][1]);
+    input.setAttribute('aria-label', label);
+    const field = el('label', 'widget-field', label);
+    field.append(input);
+    fields[key] = input;
+    timesBox.append(field);
+  }
+  const saveTimesBtn = el('button', 'btn-solid', t('SALVAR TEMPOS'));
+  const defaultTimesBtn = el('button', 'btn-ghost', t('VOLTAR AO PADRÃO'));
+  const timesActions = el('div', 'widget-actions');
+  timesActions.append(saveTimesBtn, defaultTimesBtn);
+  const settings = el('details', 'pomodoro-settings');
+  settings.append(el('summary', null, t('Ajustar tempos')), timesBox, timesActions);
+  host.append(big, sub, actions, settings);
 
   const show = () => {
     const now = Date.now();
+    const p = settlePomodoro(preset, pomodoroState(preset.id), now);
     const s = pomodoroState(preset.id);
-    const p = settlePomodoro(preset, s, now);
     big.textContent = formatClock(p.remainingMs);
-    sub.textContent = phaseLabel(p);
-    toggleBtn.textContent = s.running ? 'PAUSAR' : 'INICIAR';
+    sub.textContent = phaseLabel(p, timesOf(preset).cycle);
+    toggleBtn.textContent = s.running ? t('PAUSAR') : t('INICIAR');
   };
+
+  const fill = () => {
+    const t = timesOf(preset);
+    fields.focus.value = t.focus / MIN;
+    fields.short.value = t.short / MIN;
+    fields.long.value = t.long / MIN;
+    fields.cycle.value = t.cycle;
+  };
+
+  const saveTimes = async (options) => {
+    const changed = JSON.stringify(pomodoroTimes(options)) !== JSON.stringify(timesOf(preset));
+    const before = pomodoroState(preset.id);
+    const hadProgress = before.running || elapsed(before, Date.now()) > 0;
+    try {
+      await api(`/presets/${preset.id}`, { method: 'PUT', body: JSON.stringify({ widget: { ...presetNow(preset).widget, options } }) });
+    } catch (e) {
+      showToast(t('Erro salvando tempos: {erro}', { erro: e.message }), false);
+      return;
+    }
+    const current = presetNow(preset);
+    current.widget = { ...current.widget, options };
+    refreshWidgetTiles();
+    fill();
+    show();
+    showToast(changed && hadProgress ? t('Tempos salvos. O Pomodoro foi zerado.') : t('Tempos salvos.'));
+  };
+
+  saveTimesBtn.onclick = () => {
+    const options = {};
+    for (const [key] of pomodoroFields()) {
+      const value = Number(fields[key].value);
+      if (!isPomodoroValue(key, value)) {
+        showToast(t('Use números inteiros dentro dos limites.'), false);
+        return;
+      }
+      options[key] = value;
+    }
+    saveTimes(options);
+  };
+  defaultTimesBtn.onclick = () => saveTimes({});
 
   toggleBtn.onclick = () => {
     ensureAudio();
     const now = Date.now();
     const s = pomodoroState(preset.id);
-    writeState(preset.id, { ...(s.running ? pause(s, now) : start(s, now)), phaseKey: s.phaseKey });
+    writeState(preset.id, { ...(s.running ? pause(s, now) : start(s, now)), phaseKey: s.phaseKey, timesKey: s.timesKey });
     show();
   };
   resetBtn.onclick = () => {
@@ -319,12 +399,14 @@ function openPomodoroPanel(host, preset) {
   skipBtn.onclick = () => {
     const now = Date.now();
     const s = pomodoroState(preset.id);
-    const p = pomodoroAt(elapsed(s, now));
+    const p = pomodoroAt(elapsed(s, now), timesOf(preset));
     const next = { ...s, accumulated: s.accumulated + p.remainingMs };
     writeState(preset.id, next);
     settlePomodoro(preset, next, now);
     show();
   };
+
+  fill();
 
   show();
   const timer = setInterval(() => {
@@ -342,7 +424,9 @@ registerWidget({
   ...paintWidget(paintStopwatch),
   onTap: stopwatchTap,
   onHold: stopwatchHold,
-  holdHint: 'Segure para zerar',
+  get holdHint() {
+    return t('Segure para zerar');
+  },
   openPanel: openStopwatchPanel,
 });
 
@@ -356,7 +440,9 @@ registerWidget({
   ...paintWidget(paintTimer),
   onTap: timerTap,
   onHold: timerHold,
-  holdHint: 'Segure para zerar',
+  get holdHint() {
+    return t('Segure para zerar');
+  },
   openPanel: openTimerPanel,
 });
 
@@ -365,9 +451,11 @@ registerWidget({
   label: 'Pomodoro',
   icon: '🍅',
   category: 'Tempo',
-  description: 'Foco de 25 min com pausas',
+  description: 'Foco e pausas no tempo que você escolher',
   ...paintWidget(paintPomodoro),
   onHold: pomodoroHold,
-  holdHint: 'Segure para zerar',
+  get holdHint() {
+    return t('Segure para zerar');
+  },
   openPanel: openPomodoroPanel,
 });

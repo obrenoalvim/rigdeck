@@ -4,66 +4,136 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0b0d">
-<title>RigDeck: editor de botões</title>
+<title data-t="RigDeck: editor de botões">RigDeck: editor de botões</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<script>try{var t=localStorage.getItem('rigdeck.theme');if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'papel':'padrao';if(t&&t!=='padrao')document.documentElement.dataset.theme=t;var a=JSON.parse(localStorage.getItem('rigdeck.accent.applied')||'null');if(a&&a.theme===(t||'padrao'))for(var k in a.vars)document.documentElement.style.setProperty(k,a.vars[k]);var lg=localStorage.getItem('rigdeck.lang');if(!lg){lg=Object.keys(localStorage).some(function(k){return k.indexOf('rigdeck')===0})?'pt':'auto';localStorage.setItem('rigdeck.lang',lg)}if(lg==='en'||(lg!=='pt'&&!/^pt/i.test(navigator.language||''))){document.documentElement.lang='en';document.documentElement.style.visibility='hidden'}}catch(e){}</script>
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/config/config.css">
 </head>
 <body class="pe">
 <header class="pe-top">
 <a class="btn-ghost small" href="/"><svg class="i" aria-hidden="true"><use href="#arrow-left"/></svg> Deck</a>
-<h1 class="pe-title">Editor de botões</h1>
+<h1 class="pe-title" data-t="Editor de botões">Editor de botões</h1>
 <span id="pe-profile" class="pe-save-status"></span>
 <span id="pe-save-status" class="pe-save-status" aria-live="polite"></span>
-<button type="button" class="btn-ghost small" id="pe-open-settings" aria-label="Configurações"><svg class="i" aria-hidden="true"><use href="#settings"/></svg> Configurações</button>
+<button type="button" class="btn-ghost small" id="pe-open-settings" aria-label="Configurações" data-t-attr="aria-label"><svg class="i" aria-hidden="true"><use href="#settings"/></svg> <span data-t="Configurações">Configurações</span></button>
 </header>
 <main class="pe-main">
-<section class="pe-canvas" aria-label="Teclas">
-<nav id="pe-crumbs" class="pe-crumbs" aria-label="Pastas"></nav>
+<section class="pe-canvas" aria-label="Teclas" data-t-attr="aria-label">
+<nav id="pe-crumbs" class="pe-crumbs" aria-label="Pastas" data-t-attr="aria-label"></nav>
 <div id="pe-keys" class="pe-keys"></div>
-<p class="pe-hint">Toque numa ação para adicionar, ou arraste para uma tecla vazia. Toque numa tecla para editar.</p>
+<p class="pe-hint" data-t="Toque numa ação para adicionar, ou arraste para uma tecla vazia. Toque numa tecla para editar.">Toque numa ação para adicionar, ou arraste para uma tecla vazia. Toque numa tecla para editar.</p>
 </section>
-<aside class="pe-actions" id="pe-actions" aria-label="Ações">
+<aside class="pe-actions" id="pe-actions" aria-label="Ações" data-t-attr="aria-label">
 <div class="pe-actions-head">
-<input id="pe-action-search" type="search" placeholder="Buscar ação" aria-label="Buscar ação">
-<button type="button" class="icon-btn pe-actions-close" id="pe-actions-close" aria-label="Fechar ações"><svg class="i" aria-hidden="true"><use href="#x"/></svg></button>
+<input id="pe-action-search" type="search" placeholder="Buscar ação" aria-label="Buscar ação" data-t-attr="placeholder, aria-label">
+<button type="button" class="icon-btn pe-actions-close" id="pe-actions-close" aria-label="Fechar ações" data-t-attr="aria-label"><svg class="i" aria-hidden="true"><use href="#x"/></svg></button>
 </div>
+<button type="button" class="btn-ghost small pe-kits-open" id="pe-open-kits" aria-expanded="false" data-t="Kits prontos">Kits prontos</button>
+<div id="pe-kits" class="pe-kits" hidden></div>
 <div id="pe-action-list" class="pe-action-list"></div>
 </aside>
-<section class="pe-inspector" id="pe-inspector" aria-label="Propriedades da tecla"></section>
+<section class="pe-inspector" id="pe-inspector" aria-label="Propriedades da tecla" data-t-attr="aria-label"></section>
 </main>
-<button type="button" class="btn-solid pe-fab" id="pe-open-actions">+ Ação</button>
+<button type="button" class="btn-solid pe-fab" id="pe-open-actions" data-t="+ Ação">+ Ação</button>
 <div class="pe-drawer" id="pe-settings" hidden>
 <div class="pe-drawer-panel" role="dialog" aria-modal="true" aria-labelledby="pe-settings-title">
 <div class="pe-drawer-head">
-<h2 id="pe-settings-title">Configurações</h2>
-<button type="button" class="icon-btn" id="pe-close-settings" aria-label="Fechar"><svg class="i" aria-hidden="true"><use href="#x"/></svg></button>
+<h2 id="pe-settings-title" data-t="Configurações">Configurações</h2>
+<button type="button" class="icon-btn" id="pe-close-settings" aria-label="Fechar" data-t-attr="aria-label"><svg class="i" aria-hidden="true"><use href="#x"/></svg></button>
 </div>
 <section class="pe-settings-group">
-<h3>Aparência</h3>
-<label class="pe-field"><span>Tema</span><select id="theme-select"></select></label>
+<h3 data-t="Aparência">Aparência</h3>
+<label class="pe-field"><span data-t="Tema">Tema</span><select id="theme-select"></select></label>
+<div class="pe-field pe-photo" role="group" aria-labelledby="photo-label">
+<span id="photo-label" data-t="Foto de fundo">Foto de fundo</span>
+<div class="pe-accent-row">
+<button type="button" class="btn-ghost small" id="photo-pick" data-t="Escolher foto">Escolher foto</button>
+<button type="button" class="btn-ghost small" id="photo-remove" data-t="Tirar foto" hidden>Tirar foto</button>
+<input type="file" id="photo-input" accept="image/*" hidden>
+</div>
+<div id="photo-dim-row" class="pe-accent-row" hidden>
+<label class="pe-dim"><span data-t="Escurecer">Escurecer</span> <input type="range" id="photo-dim" min="0" max="90" step="1"></label>
+<output id="photo-dim-value" for="photo-dim"></output>
+</div>
+<p class="pe-hint" id="photo-note" hidden data-t="No tema Alto contraste a foto não aparece.">No tema Alto contraste a foto não aparece.</p>
+</div>
+<div class="pe-field pe-accent" role="group" aria-labelledby="accent-label">
+<span id="accent-label" data-t="Cor de destaque">Cor de destaque</span>
+<div class="pe-accent-row">
+<input type="color" id="accent-input" aria-label="Escolher a cor de destaque" data-t-attr="aria-label">
+<div id="accent-swatches" class="pe-accent-swatches"></div>
+<button type="button" class="btn-ghost small" id="accent-theme" data-t="Usar a do tema">Usar a do tema</button>
+</div>
+</div>
 </section>
 <section class="pe-settings-group">
-<h3>Barra de status</h3>
+<h3 data-t="Horários automáticos">Horários automáticos</h3>
+<label class="pe-field-inline pe-pause"><input type="checkbox" id="pe-schedule-pause"> <span data-t="Pausar todos os horários">Pausar todos os horários</span></label>
+<p class="pe-hint" id="pe-schedule-paused-note" hidden data-t="Pausado: nenhum botão roda sozinho até desligar a pausa.">Pausado: nenhum botão roda sozinho até desligar a pausa.</p>
+<div id="pe-schedules" class="pe-schedules"></div>
+</section>
+<section class="pe-settings-group">
+<h3 data-t="Barra de status">Barra de status</h3>
 <div id="pe-stat-toggles" class="pe-stat-toggles"></div>
-<label class="pe-field-inline"><input type="checkbox" id="pe-stats-local"> Só neste aparelho (não muda os outros)</label>
+<label class="pe-field-inline"><input type="checkbox" id="pe-stats-local"> <span data-t="Só neste aparelho (não muda os outros)">Só neste aparelho (não muda os outros)</span></label>
 </section>
 <section class="pe-settings-group">
-<h3>Conectar outro aparelho</h3>
-<p class="pe-hint">Aponte a câmera do celular para o código. Os dois precisam estar na mesma rede.</p>
+<h3 data-t="Este aparelho">Este aparelho</h3>
+<label class="pe-field"><span>Idioma / Language</span><select id="pe-lang">
+<option value="auto" data-t="Automático">Automático</option>
+<option value="pt">Português</option>
+<option value="en">English</option>
+</select></label>
+<label class="pe-field-inline"><input type="checkbox" id="pe-edit-lock"> <span data-t="Travar edição neste aparelho">Travar edição neste aparelho</span></label>
+<p class="pe-hint" data-t="Impede mover, redimensionar, apagar e criar botões e abas no deck. Tocar e abrir continua igual.">Impede mover, redimensionar, apagar e criar botões e abas no deck. Tocar e abrir continua igual.</p>
+<label class="pe-field"><span data-t="Tela de descanso">Tela de descanso</span><select id="pe-rest-delay">
+<option value="0" data-t="Desligada">Desligada</option>
+<option value="1" data-t="Depois de 1 minuto sem toque">Depois de 1 minuto sem toque</option>
+<option value="5" data-t="Depois de 5 minutos sem toque">Depois de 5 minutos sem toque</option>
+<option value="15" data-t="Depois de 15 minutos sem toque">Depois de 15 minutos sem toque</option>
+<option value="30" data-t="Depois de 30 minutos sem toque">Depois de 30 minutos sem toque</option>
+</select></label>
+<p class="pe-hint" data-t="Mostra relógio e data em tela preta. Um toque volta ao deck, sem acionar botão nenhum. Não entra com Timer, Pomodoro, Treino intervalado ou Touchpad na tela.">Mostra relógio e data em tela preta. Um toque volta ao deck, sem acionar botão nenhum. Não entra com Timer, Pomodoro, Treino intervalado ou Touchpad na tela.</p>
+</section>
+<section class="pe-settings-group">
+<h3 data-t="Aparelhos">Aparelhos</h3>
+<label class="pe-field-inline"><input type="checkbox" id="pe-approval"> <span data-t="Aprovar aparelhos novos">Aprovar aparelhos novos</span></label>
+<p class="pe-hint" data-t="Com a opção ligada, aparelho novo da rede só entra depois de aprovado aqui. Este PC sempre entra.">Com a opção ligada, aparelho novo da rede só entra depois de aprovado aqui. Este PC sempre entra.</p>
+<h4 data-t="Pedidos">Pedidos</h4>
+<div id="pe-approval-pending" class="pe-devices"></div>
+<h4 data-t="Aprovados">Aprovados</h4>
+<div id="pe-approval-devices" class="pe-devices"></div>
+</section>
+<section class="pe-settings-group">
+<h3 data-t="Conectar outro aparelho">Conectar outro aparelho</h3>
+<p class="pe-hint" data-t="Aponte a câmera do celular para o código. Os dois precisam estar na mesma rede.">Aponte a câmera do celular para o código. Os dois precisam estar na mesma rede.</p>
 <div id="pe-connect" class="pe-connect"></div>
+<p id="pe-connect-note" class="pe-hint" hidden data-t="Com a opção Aprovar aparelhos novos ligada, o código já aprova o aparelho sozinho, sem confirmar no PC.">Com a opção Aprovar aparelhos novos ligada, o código já aprova o aparelho sozinho, sem confirmar no PC.</p>
 </section>
 <section class="pe-settings-group">
-<h3>Backup e programas</h3>
+<h3 data-t="Backup e programas">Backup e programas</h3>
 <div class="pe-settings-buttons">
-<a class="btn-ghost small" href="/api/export" download><svg class="i" aria-hidden="true"><use href="#download"/></svg> Exportar</a>
-<label class="btn-ghost small"><svg class="i" aria-hidden="true"><use href="#upload"/></svg> Importar<input id="pe-import" type="file" accept="application/json" hidden></label>
-<button type="button" class="btn-ghost small" id="pe-refresh-programs"><svg class="i" aria-hidden="true"><use href="#refresh-cw"/></svg> Atualizar programas</button>
+<a class="btn-ghost small" href="/api/export" download title="Exportar os botões deste perfil" data-t-attr="title"><svg class="i" aria-hidden="true"><use href="#download"/></svg> <span data-t="Exportar">Exportar</span></a>
+<label class="btn-ghost small"><svg class="i" aria-hidden="true"><use href="#upload"/></svg> <span data-t="Importar">Importar</span><input id="pe-import" type="file" accept="application/json" hidden></label>
+<button type="button" class="btn-ghost small" id="pe-refresh-programs"><svg class="i" aria-hidden="true"><use href="#refresh-cw"/></svg> <span data-t="Atualizar programas">Atualizar programas</span></button>
+</div>
+<div class="pe-backups">
+<h4 data-t="Cópias automáticas">Cópias automáticas</h4>
+<div id="pe-backups"></div>
+</div>
+<div class="pe-backups">
+<h4 data-t="Levar tudo para outro PC">Levar tudo para outro PC</h4>
+<p data-t="Perfis, temas, preferências, sons, equalizador e regras, com os endereços e tokens dos Webhooks. Não leva o token do CS2 nem as cópias automáticas.">Perfis, temas, preferências, sons, equalizador e regras, com os endereços e tokens dos Webhooks. Não leva o token do CS2 nem as cópias automáticas.</p>
+<div class="pe-settings-buttons">
+<a class="btn-ghost small" href="/api/export/all" download><svg class="i" aria-hidden="true"><use href="#download"/></svg> <span data-t="Exportar tudo">Exportar tudo</span></a>
+<label class="btn-ghost small"><svg class="i" aria-hidden="true"><use href="#upload"/></svg> <span data-t="Importar tudo">Importar tudo</span><input id="pe-import-all" type="file" accept="application/json" hidden></label>
+</div>
 </div>
 </section>
 </div>
 </div>
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="/config/main.js"></script>
 </body>
 </html>

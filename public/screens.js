@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { state } from './state.js';
 import { showToast } from './toast.js';
 
@@ -9,15 +10,17 @@ function buildCard(monitor, index) {
   card.className = 'screen-card';
 
   const img = document.createElement('img');
-  img.alt = `Tela do monitor ${index + 1}`;
+  img.alt = t('Tela do monitor {numero}', { numero: index + 1 });
   img.onload = () => card.classList.remove('loading');
   img.onerror = () => {
     card.classList.remove('loading');
-    showToast(`Erro capturando o monitor ${index + 1}`, false);
+    showToast(t('Erro capturando o monitor {numero}', { numero: index + 1 }), false);
   };
 
   const caption = document.createElement('figcaption');
-  caption.textContent = `MONITOR ${index + 1}${monitor.primary ? ' · PRINCIPAL' : ''} · ${monitor.width}×${monitor.height}`;
+  caption.textContent = monitor.primary
+    ? t('MONITOR {numero} · PRINCIPAL · {largura}×{altura}', { numero: index + 1, largura: monitor.width, altura: monitor.height })
+    : t('MONITOR {numero} · {largura}×{altura}', { numero: index + 1, largura: monitor.width, altura: monitor.height });
 
   card.append(img, caption);
   return card;

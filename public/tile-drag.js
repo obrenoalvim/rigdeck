@@ -1,12 +1,13 @@
 import { api } from './api.js';
 import { showToast } from './toast.js';
+import { t } from './i18n.js';
 
 const HOLD_MS = 220;
 const SLOP_PX = 8;
 const EDGE_PX = 40;
 const SCROLL_STEP = 12;
 
-export function enableTileDrag(grid, { getParentId, onReordered }) {
+export function enableTileDrag(grid, { getParentId, onReordered, blocked }) {
   let press = null;
   let drag = null;
 
@@ -79,13 +80,13 @@ export function enableTileDrag(grid, { getParentId, onReordered }) {
     try {
       list = await api('/presets/reorder', { method: 'POST', body: JSON.stringify({ parentId: getParentId(), ids }) });
     } catch (e) {
-      showToast(`Erro reordenando: ${e.message}`, false);
+      showToast(t('Erro reordenando: {erro}', { erro: e.message }), false);
     }
     onReordered(list);
   };
 
   grid.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || drag) return;
+    if (e.button !== 0 || drag || blocked()) return;
     const tile = e.target.closest('.tile[data-preset-id]');
     if (!tile) return;
     forget();
@@ -102,6 +103,10 @@ export function enableTileDrag(grid, { getParentId, onReordered }) {
       return;
     }
     if (!press || e.pointerId !== press.id) return;
+    if (e.defaultPrevented) {
+      forget();
+      return;
+    }
     const moved = Math.hypot(e.clientX - press.x, e.clientY - press.y);
     if (moved <= SLOP_PX) return;
     if (press.armed) startDrag(e);

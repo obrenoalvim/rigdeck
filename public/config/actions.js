@@ -1,5 +1,6 @@
 import { CATEGORIES, searchActions } from './catalog.js';
 import { icon } from '../icon.js';
+import { t } from '../i18n.js';
 
 export function renderActions(listEl, searchEl, onPick) {
   function draw() {
@@ -12,7 +13,7 @@ export function renderActions(listEl, searchEl, onPick) {
       any = true;
       const cat = document.createElement('h3');
       cat.className = 'pe-action-cat';
-      cat.textContent = category;
+      cat.textContent = t(category);
       listEl.appendChild(cat);
       for (const action of items) {
         const b = document.createElement('button');
@@ -24,7 +25,7 @@ export function renderActions(listEl, searchEl, onPick) {
         glyph.className = 'pe-action-icon';
         glyph.append(icon(action.glyph));
         const label = document.createElement('span');
-        label.textContent = action.label;
+        label.textContent = t(action.label);
         b.appendChild(glyph);
         b.appendChild(label);
         b.addEventListener('click', () => onPick(action));
@@ -38,7 +39,7 @@ export function renderActions(listEl, searchEl, onPick) {
     if (!any) {
       const p = document.createElement('p');
       p.className = 'pe-hint';
-      p.textContent = 'Nenhuma ação encontrada.';
+      p.textContent = t('Nenhuma ação encontrada.');
       listEl.appendChild(p);
     }
   }

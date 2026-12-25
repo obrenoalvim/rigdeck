@@ -1,4 +1,6 @@
 import { api } from './api.js';
+import './modal-focus.js';
+import { t } from './i18n.js';
 import { state } from './state.js';
 
 export function iconSrcFor(target) {
@@ -13,7 +15,7 @@ export function acronymOf(name) {
   return name
     .split(/[\s\-:]+/)
     .filter(Boolean)
-    .map((w) => (/^\d+$/.test(w) ? w : w[0]))
+    .map((w) => (/^\d+$/.test(w) ? w : [...w][0]))
     .join('')
     .toUpperCase();
 }
@@ -23,8 +25,15 @@ export function matchesQuery(name, query) {
   return name.toLowerCase().includes(q) || acronymOf(name).toLowerCase().includes(q);
 }
 
+const FOLDER_NAME_MAX = 30;
+
+export function cleanFolderName(text, count) {
+  const name = [...text.trim()].slice(0, FOLDER_NAME_MAX).join('');
+  return count >= 2 && name ? name : undefined;
+}
+
 export function targetsOnDeck(presets) {
-  return new Set(presets.flatMap((p) => p.steps ?? []).filter((s) => s.target).map((s) => s.target.toLowerCase()));
+  return new Set(presets.flatMap((p) => [...(p.steps ?? []), ...(p.altSteps ?? [])]).filter((s) => s.target && s.type !== 'close' && s.type !== 'audio').map((s) => s.target.toLowerCase()));
 }
 
 function el(tag, className, text) {
@@ -59,6 +68,7 @@ export function openModal(title, subtitle) {
   };
   const onKey = (e) => {
     if (e.key !== 'Escape' || overlay !== [...document.querySelectorAll('.picker-overlay')].pop()) return;
+    if (e.target.dataset?.escClears !== undefined && e.target.value) return;
     e.stopPropagation();
     finish(null);
   };
@@ -79,8 +89,8 @@ export function openModal(title, subtitle) {
   return { head, body, footer, finish, result };
 }
 
-function makeIcon(name, target) {
-  const wrap = el('div', 'picker-icon fallback', (acronymOf(name)[0] || name[0] || '?').toUpperCase());
+export function makeIcon(name, target) {
+  const wrap = el('div', 'picker-icon fallback', ([...acronymOf(name)][0] || [...name][0] || '?').toUpperCase());
   const src = iconSrcFor(target);
   if (!src) return wrap;
   const img = new Image();
@@ -103,8 +113,8 @@ const TABS = [
 
 export async function pickPrograms({ multi, presets = [] }) {
   const modal = openModal(
-    multi ? 'Adicionar programas' : 'Escolher programa',
-    multi ? 'Marque quantos quiser. Cada um vira um atalho.' : 'Clique num programa para usar.'
+    multi ? t('Adicionar programas') : t('Escolher programa'),
+    multi ? t('Marque quantos quiser. Cada um vira um atalho.') : t('Clique num programa para usar.')
   );
   const picked = new Map();
   const onDeck = targetsOnDeck(presets);
@@ -112,37 +122,54 @@ export async function pickPrograms({ multi, presets = [] }) {
 
   const tabsEl = el('div', 'picker-tabs');
   const search = el('input', 'picker-search');
-  search.placeholder = '🔎 Buscar por nome ou sigla (ex: CS2)...';
+  search.placeholder = t('🔎 Buscar por nome ou sigla (ex: CS2)...');
   search.autocomplete = 'off';
   const list = el('div', 'picker-list');
   modal.body.append(tabsEl, search, list);
 
-  const confirmBtn = el('button', 'btn-solid', 'ADICIONAR');
-  const browseBtn = el('button', 'btn-ghost', '📂 PROCURAR NO DISCO');
-  const cancelBtn = el('button', 'btn-ghost', 'CANCELAR');
+  const confirmBtn = el('button', 'btn-solid', t('ADICIONAR'));
+  const browseBtn = el('button', 'btn-ghost', t('📂 PROCURAR NO DISCO'));
+  const cancelBtn = el('button', 'btn-ghost', t('CANCELAR'));
   const spacer = el('span', 'picker-spacer');
-  modal.footer.append(browseBtn, spacer, cancelBtn);
+  const folderInput = el('input', 'picker-folder-name');
+  folderInput.type = 'text';
+  folderInput.placeholder = t('Pasta nova (opcional)');
+  folderInput.setAttribute('aria-label', t('Pasta nova'));
+  folderInput.maxLength = FOLDER_NAME_MAX;
+  folderInput.autocomplete = 'off';
+  folderInput.hidden = true;
+  folderInput.onkeydown = (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    confirmBtn.click();
+  };
+  modal.footer.append(browseBtn, spacer);
+  if (multi) modal.footer.append(folderInput);
+  modal.footer.append(cancelBtn);
   if (multi) modal.footer.append(confirmBtn);
 
   const updateConfirm = () => {
-    confirmBtn.textContent = picked.size ? `ADICIONAR (${picked.size})` : 'ADICIONAR';
+    confirmBtn.textContent = picked.size ? t('ADICIONAR ({total})', { total: picked.size }) : t('ADICIONAR');
     confirmBtn.disabled = picked.size === 0;
+    folderInput.hidden = picked.size < 2;
   };
   updateConfirm();
 
-  const tabButtons = new Map();
-  for (const [id, label, test] of TABS) {
-    if (id !== 'all' && !state.programs.some(test)) continue;
-    const btn = el('button', 'btn-ghost small picker-tab', label);
-    btn.onclick = () => {
-      tab = id;
-      tabButtons.forEach((b, k) => b.classList.toggle('active', k === id));
-      render();
-    };
-    tabButtons.set(id, btn);
-    tabsEl.append(btn);
+  function renderTabs() {
+    const tabButtons = new Map();
+    for (const [id, label, test] of TABS) {
+      if (id !== 'all' && !state.programs.some(test)) continue;
+      const btn = el('button', 'btn-ghost small picker-tab', t(label));
+      btn.onclick = () => {
+        tab = id;
+        tabButtons.forEach((b, k) => b.classList.toggle('active', k === id));
+        render();
+      };
+      tabButtons.set(id, btn);
+    }
+    tabButtons.get('all').classList.add('active');
+    tabsEl.replaceChildren(...tabButtons.values());
   }
-  tabButtons.get('all').classList.add('active');
 
   function render() {
     list.innerHTML = '';
@@ -150,15 +177,16 @@ export async function pickPrograms({ multi, presets = [] }) {
     const q = search.value.trim();
     const rows = state.programs.filter((p) => test(p) && (!q || matchesQuery(p.name, q)));
     if (!rows.length) {
-      list.append(el('div', 'picker-empty', state.programs.length ? 'Nada encontrado.' : 'Nenhum programa carregado ainda.'));
+      const message = state.programs.length ? t('Nada encontrado.') : loading ? t('Carregando programas...') : t('Nenhum programa encontrado.');
+      list.append(el('div', 'picker-empty', message));
       return;
     }
     for (const p of rows) {
       const row = el('div', 'picker-row' + (picked.has(p.target) ? ' selected' : ''));
       row.tabIndex = 0;
-      const tag = p.source === 'App' ? (p.category === 'game' ? 'JOGO' : 'APP') : p.source.toUpperCase();
+      const tag = p.source === 'App' ? (p.category === 'game' ? t('JOGO') : t('APP')) : p.source.toUpperCase();
       row.append(makeIcon(p.name, p.target), el('span', 'picker-name', p.name));
-      if (onDeck.has(p.target.toLowerCase())) row.append(el('span', 'picker-tag on-deck', 'NO DECK'));
+      if (onDeck.has(p.target.toLowerCase())) row.append(el('span', 'picker-tag on-deck', t('NO DECK')));
       row.append(el('span', 'picker-tag', tag));
       const choose = () => {
         if (!multi) return modal.finish([p]);
@@ -185,7 +213,12 @@ export async function pickPrograms({ multi, presets = [] }) {
     if (rows.length === 1) rows[0].click();
     else if (multi && picked.size) confirmBtn.click();
   };
-  confirmBtn.onclick = () => modal.finish([...picked.values()]);
+  confirmBtn.onclick = () => {
+    const chosen = [...picked.values()];
+    const folderName = cleanFolderName(folderInput.value, chosen.length);
+    if (folderName) chosen.folderName = folderName;
+    modal.finish(chosen);
+  };
   cancelBtn.onclick = () => modal.finish(null);
   browseBtn.onclick = async () => {
     const file = await browseDisk({ mode: 'file' });
@@ -195,7 +228,19 @@ export async function pickPrograms({ multi, presets = [] }) {
     modal.finish([{ name, target: file, processName, source: 'App' }]);
   };
 
+  let loading = !state.programs.length;
+  renderTabs();
   render();
+  if (loading) {
+    api('/programs')
+      .then((programs) => (state.programs = programs))
+      .catch(() => {})
+      .finally(() => {
+        loading = false;
+        renderTabs();
+        render();
+      });
+  }
   search.focus();
   return modal.result;
 }
@@ -245,22 +290,22 @@ function containingRoot(dir, roots) {
 export async function browseDisk({ mode, start }) {
   const isFolder = mode === 'folder';
   const modal = openModal(
-    isFolder ? 'Escolher pasta do disco' : 'Procurar programa no disco',
-    isFolder ? 'Navegue até a pasta e toque em Escolher.' : 'Clique num .exe ou atalho para escolher.'
+    isFolder ? t('Escolher pasta do disco') : t('Procurar programa no disco'),
+    isFolder ? t('Navegue até a pasta e toque em Escolher.') : t('Clique num .exe ou atalho para escolher.')
   );
   const upBtn = el('button', 'btn-ghost small', '↑');
-  upBtn.title = 'Pasta acima';
-  upBtn.setAttribute('aria-label', 'Pasta acima');
+  upBtn.title = t('Pasta acima');
+  upBtn.setAttribute('aria-label', t('Pasta acima'));
   const crumbs = el('nav', 'picker-crumbs');
-  crumbs.setAttribute('aria-label', 'Caminho');
+  crumbs.setAttribute('aria-label', t('Caminho'));
   const bar = el('div', 'picker-pathbar');
   bar.append(upBtn, crumbs);
   const quick = el('div', 'picker-quick');
   const list = el('div', 'picker-list picker-browse');
   modal.body.append(bar, quick, list);
 
-  const useBtn = el('button', 'btn-solid', 'ESCOLHER ESTA PASTA');
-  const cancelBtn = el('button', 'btn-ghost', 'CANCELAR');
+  const useBtn = el('button', 'btn-solid', t('ESCOLHER ESTA PASTA'));
+  const cancelBtn = el('button', 'btn-ghost', t('CANCELAR'));
   modal.footer.append(el('span', 'picker-spacer'), cancelBtn);
   if (isFolder) modal.footer.append(useBtn);
   cancelBtn.onclick = () => modal.finish(null);
@@ -277,7 +322,7 @@ export async function browseDisk({ mode, start }) {
       btn.onclick = () => go(dir);
       crumbs.append(btn);
     };
-    addCrumb('Este PC', null, !current);
+    addCrumb(t('Este PC'), null, !current);
     const parts = current ? crumbsOf(current) : [];
     parts.forEach((part, i) => {
       const sep = el('span', 'picker-sep', '›');
@@ -310,7 +355,7 @@ export async function browseDisk({ mode, start }) {
       entries = dir ? (await api(`/fs/list?path=${encodeURIComponent(dir)}`)).entries : roots;
     } catch {
       list.innerHTML = '';
-      list.append(el('div', 'picker-empty', 'Pasta não encontrada ou sem acesso.'));
+      list.append(el('div', 'picker-empty', t('Pasta não encontrada ou sem acesso.')));
       return;
     }
     current = dir;
@@ -326,7 +371,7 @@ export async function browseDisk({ mode, start }) {
     renderQuick();
     list.innerHTML = '';
     const shown = entries.filter((e) => e.isDir || (!isFolder && FILE_EXT.test(e.name)));
-    if (!shown.length) list.append(el('div', 'picker-empty', isFolder ? 'Sem subpastas aqui.' : 'Nenhuma pasta ou programa aqui.'));
+    if (!shown.length) list.append(el('div', 'picker-empty', isFolder ? t('Sem subpastas aqui.') : t('Nenhuma pasta ou programa aqui.')));
     for (const e of shown) {
       const row = el('div', 'picker-row');
       row.tabIndex = 0;

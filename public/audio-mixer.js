@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { t } from './i18n.js';
 import { showToast } from './toast.js';
 import { createLatestSender } from './volume-sender.js';
 import { openModal } from './picker.js';
@@ -23,7 +24,7 @@ const meterEls = new Map();
 const volumeHandlers = new Map();
 const volumeSender = createLatestSender(
   (key, v) => volumeHandlers.get(key)(v),
-  (e) => showToast(`Erro ajustando volume: ${e.message}`, false)
+  (e) => showToast(t('Erro ajustando volume: {erro}', { erro: e.message }), false)
 );
 const isHolding = () => dragging || volumeSender.busy() || Date.now() - lastInput < 1000;
 
@@ -36,7 +37,7 @@ function wireMuteBtn(btn, initialMuted, onToggle, label) {
   const apply = (muted) => {
     btn.classList.toggle('muted', muted);
     btn.textContent = muted ? '🔇' : '🔊';
-    if (label) btn.setAttribute('aria-label', muted ? `Desmutar ${label}` : `Mutar ${label}`);
+    if (label) btn.setAttribute('aria-label', muted ? t('Desmutar {nome}', { nome: label }) : t('Mutar {nome}', { nome: label }));
   };
   let muted = initialMuted;
   apply(muted);
@@ -46,7 +47,7 @@ function wireMuteBtn(btn, initialMuted, onToggle, label) {
     try {
       await onToggle(muted);
     } catch (e) {
-      showToast(`Erro: ${e.message}`, false);
+      showToast(t('Erro: {erro}', { erro: e.message }), false);
     }
   };
 }
@@ -98,7 +99,7 @@ function buildChannelStrip({ key, label, icon, iconPath, volume, muted, onVolume
   } else {
     const slot = document.createElement('span');
     slot.className = 'app-output-btn app-output-slot';
-    slot.textContent = 'Padrão';
+    slot.textContent = t('Padrão');
     slot.setAttribute('aria-hidden', 'true');
     strip.appendChild(slot);
   }
@@ -118,7 +119,7 @@ function buildChannelStrip({ key, label, icon, iconPath, volume, muted, onVolume
   slider.min = 0;
   slider.max = 100;
   slider.value = volume;
-  slider.setAttribute('aria-label', `Volume de ${label}`);
+  slider.setAttribute('aria-label', t('Volume de {nome}', { nome: label }));
   volumeHandlers.set(key, onVolume);
   slider.addEventListener('pointerdown', () => { dragging = true; });
   const endDrag = () => { dragging = false; };
@@ -154,14 +155,15 @@ function buildChannelStrip({ key, label, icon, iconPath, volume, muted, onVolume
 
 async function refreshAudioState() {
   if (isHolding()) return;
+  const revision = volumeSender.revision();
   let state;
   try {
     state = await api('/audio');
   } catch (e) {
-    showToast(`Erro lendo áudio: ${e.message}`, false);
+    showToast(t('Erro lendo áudio: {erro}', { erro: e.message }), false);
     return;
   }
-  if (isHolding()) return;
+  if (isHolding() || volumeSender.revision() !== revision) return;
   meterEls.clear();
   channelsEl.innerHTML = '';
 
@@ -196,7 +198,7 @@ async function refreshAudioState() {
   if (!state.sessions.length) {
     const hint = document.createElement('div');
     hint.className = 'audio-empty-hint channels-hint';
-    hint.textContent = 'Nenhum app com sessão de áudio no momento.';
+    hint.textContent = t('Nenhum app com sessão de áudio no momento.');
     channelsEl.appendChild(hint);
   } else {
     state.sessions.forEach((session, i) =>
@@ -255,7 +257,7 @@ function buildEqRow(label, value, onChange, min = -12, max = 12) {
 
   slider.addEventListener('input', () => {
     paint();
-    debounce(`eq-${label}`, () => onChange(Number(slider.value)).catch((e) => showToast(`Erro no EQ: ${e.message}`, false)));
+    debounce(`eq-${label}`, () => onChange(Number(slider.value)).catch((e) => showToast(t('Erro no EQ: {erro}', { erro: e.message }), false)));
   });
 
   let startY = 0;
@@ -293,6 +295,8 @@ const RECOMMENDED_EQ = [
   { name: 'Música (V)', bands: [5, 4, 2, 0, -2, -1, 1, 3, 4, 4] },
 ];
 
+const nameOf = (preset) => (RECOMMENDED_EQ.includes(preset) ? t(preset.name) : preset.name);
+
 function buildGraphicEq(gains) {
   const panel = document.createElement('div');
   panel.className = 'eq-panel';
@@ -320,7 +324,7 @@ function buildGraphicEq(gains) {
       vals[i].textContent = fmt(preset.bands[i]);
     });
     markActive();
-    send().catch((e) => showToast(`Erro no EQ: ${e.message}`, false));
+    send().catch((e) => showToast(t('Erro no EQ: {erro}', { erro: e.message }), false));
   };
 
   const buildPresetChip = (preset, builtin) => {
@@ -329,20 +333,20 @@ function buildGraphicEq(gains) {
     chip.className = 'sound-chip eq-preset';
 
     const label = document.createElement('span');
-    label.textContent = preset.name;
+    label.textContent = nameOf(preset);
 
     const del = document.createElement('span');
     del.className = 'sound-chip-del';
     del.textContent = '×';
-    del.title = 'Remover';
+    del.title = t('Remover');
     del.setAttribute('role', 'button');
     del.setAttribute('tabindex', '0');
-    del.setAttribute('aria-label', `Remover preset ${preset.name}`);
+    del.setAttribute('aria-label', t('Remover preset {nome}', { nome: preset.name }));
     const removePreset = async () => {
       try {
         await api(`/audio/eq/presets/${preset.id}`, { method: 'DELETE' });
       } catch (err) {
-        showToast(`Erro removendo preset: ${err.message}`, false);
+        showToast(t('Erro removendo preset: {erro}', { erro: err.message }), false);
         return;
       }
       loadPresets();
@@ -361,7 +365,7 @@ function buildGraphicEq(gains) {
     chip.append(label);
     if (builtin) {
       chip.classList.add('builtin');
-      chip.title = 'Recomendado';
+      chip.title = t('Recomendado');
     } else {
       chip.append(del);
     }
@@ -380,7 +384,7 @@ function buildGraphicEq(gains) {
     chipPresets.forEach(({ preset }) => {
       const option = document.createElement('option');
       option.value = preset.name;
-      option.textContent = preset.name;
+      option.textContent = nameOf(preset);
       presetSelect.appendChild(option);
     });
     markActive();
@@ -392,7 +396,7 @@ function buildGraphicEq(gains) {
     } catch (e) {
       presets = [];
       renderPresets();
-      showToast(`Erro lendo presets: ${e.message}`, false);
+      showToast(t('Erro lendo presets: {erro}', { erro: e.message }), false);
       return;
     }
     renderPresets();
@@ -416,11 +420,11 @@ function buildGraphicEq(gains) {
     slider.max = 12;
     slider.step = 1;
     slider.value = gains[i];
-    slider.setAttribute('aria-label', `Banda ${EQ_LABELS[i]}Hz`);
+    slider.setAttribute('aria-label', t('Banda {frequencia}Hz', { frequencia: EQ_LABELS[i] }));
     slider.addEventListener('input', () => {
       val.textContent = fmt(Number(slider.value));
       markActive();
-      debounce('eq', () => send().catch((e) => showToast(`Erro no EQ: ${e.message}`, false)), 150);
+      debounce('eq', () => send().catch((e) => showToast(t('Erro no EQ: {erro}', { erro: e.message }), false)), 150);
     });
     faderWrap.addEventListener('dblclick', () => {
       slider.value = 0;
@@ -440,7 +444,7 @@ function buildGraphicEq(gains) {
 
   const resetBtn = document.createElement('button');
   resetBtn.className = 'btn-ghost small';
-  resetBtn.textContent = 'ZERAR';
+  resetBtn.textContent = t('ZERAR');
   resetBtn.onclick = () =>
     sliders.forEach((s) => {
       s.value = 0;
@@ -451,26 +455,26 @@ function buildGraphicEq(gains) {
   saveRow.className = 'eq-save';
   const nameInput = document.createElement('input');
   nameInput.id = 'eq-preset-name';
-  nameInput.placeholder = 'Nome do preset';
+  nameInput.placeholder = t('Nome do preset');
   nameInput.maxLength = 40;
   const saveBtn = document.createElement('button');
   saveBtn.className = 'btn-ghost small';
-  saveBtn.textContent = 'SALVAR PRESET';
+  saveBtn.textContent = t('SALVAR PRESET');
   const savePreset = async () => {
     const name = nameInput.value.trim();
     if (!name) {
-      showToast('Dá um nome pro preset.', false);
+      showToast(t('Dá um nome pro preset.'), false);
       return;
     }
     try {
       await api('/audio/eq/presets', { method: 'POST', body: JSON.stringify({ name, bands: currentBands() }) });
     } catch (e) {
-      showToast(`Erro salvando preset: ${e.message}`, false);
+      showToast(t('Erro salvando preset: {erro}', { erro: e.message }), false);
       return;
     }
     nameInput.value = '';
     loadPresets();
-    showToast(`Preset "${name}" salvo.`);
+    showToast(t('Preset "{nome}" salvo.', { nome: name }));
   };
   saveBtn.onclick = savePreset;
   nameInput.addEventListener('keydown', (e) => {
@@ -481,23 +485,23 @@ function buildGraphicEq(gains) {
   const autoEl = document.createElement('div');
   autoEl.className = 'eq-auto';
   const autoTitle = document.createElement('h4');
-  autoTitle.textContent = 'Automático por jogo';
+  autoTitle.textContent = t('Automático por jogo');
   const autoHint = document.createElement('p');
   autoHint.className = 'eq-auto-hint';
-  autoHint.textContent = 'Quando o processo abrir, o preset entra sozinho. Ao fechar, volta o EQ de antes. Vale para todo o som do PC.';
+  autoHint.textContent = t('Quando o processo abrir, o preset entra sozinho. Ao fechar, volta o EQ de antes. Vale para todo o som do PC.');
   const rulesEl = document.createElement('div');
   rulesEl.className = 'eq-rules';
   const ruleAddRow = document.createElement('div');
   ruleAddRow.className = 'eq-rule-add';
   const processInput = document.createElement('input');
   processInput.id = 'eq-rule-process';
-  processInput.placeholder = 'Processo, ex: cs2';
+  processInput.placeholder = t('Processo, ex: cs2');
   processInput.maxLength = 60;
   const presetSelect = document.createElement('select');
   presetSelect.id = 'eq-rule-preset';
   const ruleAddBtn = document.createElement('button');
   ruleAddBtn.className = 'btn-ghost small';
-  ruleAddBtn.textContent = 'ADICIONAR';
+  ruleAddBtn.textContent = t('ADICIONAR');
   ruleAddRow.append(processInput, presetSelect, ruleAddBtn);
   autoEl.append(autoTitle, autoHint, rulesEl, ruleAddRow);
 
@@ -512,15 +516,15 @@ function buildGraphicEq(gains) {
     const del = document.createElement('span');
     del.className = 'sound-chip-del';
     del.textContent = '×';
-    del.title = 'Remover';
+    del.title = t('Remover');
     del.setAttribute('role', 'button');
     del.setAttribute('tabindex', '0');
-    del.setAttribute('aria-label', `Remover regra ${rule.process}`);
+    del.setAttribute('aria-label', t('Remover regra {processo}', { processo: rule.process }));
     const removeRule = async () => {
       try {
         await api(`/audio/eq/rules/${rule.id}`, { method: 'DELETE' });
       } catch (err) {
-        showToast(`Erro removendo regra: ${err.message}`, false);
+        showToast(t('Erro removendo regra: {erro}', { erro: err.message }), false);
         return;
       }
       loadRules();
@@ -545,7 +549,7 @@ function buildGraphicEq(gains) {
     if (!rules.length) {
       const empty = document.createElement('span');
       empty.className = 'eq-presets-empty';
-      empty.textContent = 'Nenhuma regra';
+      empty.textContent = t('Nenhuma regra');
       rulesEl.appendChild(empty);
       return;
     }
@@ -558,7 +562,7 @@ function buildGraphicEq(gains) {
     } catch (e) {
       rules = [];
       renderRules();
-      showToast(`Erro lendo regras: ${e.message}`, false);
+      showToast(t('Erro lendo regras: {erro}', { erro: e.message }), false);
       return;
     }
     renderRules();
@@ -567,7 +571,7 @@ function buildGraphicEq(gains) {
   const addRule = async () => {
     const processName = processInput.value.trim();
     if (!processName) {
-      showToast('Digita o nome do processo.', false);
+      showToast(t('Digita o nome do processo.'), false);
       return;
     }
     const { preset } = chipPresets[presetSelect.selectedIndex];
@@ -577,12 +581,12 @@ function buildGraphicEq(gains) {
         body: JSON.stringify({ process: processName, presetName: preset.name, bands: preset.bands }),
       });
     } catch (e) {
-      showToast(`Erro salvando regra: ${e.message}`, false);
+      showToast(t('Erro salvando regra: {erro}', { erro: e.message }), false);
       return;
     }
     processInput.value = '';
     loadRules();
-    showToast(`Regra "${processName}" salva.`);
+    showToast(t('Regra "{processo}" salva.', { processo: processName }));
   };
   ruleAddBtn.onclick = addRule;
   processInput.addEventListener('keydown', (e) => {
@@ -598,9 +602,9 @@ function buildGraphicEq(gains) {
 }
 
 function eqBadgeState(s) {
-  if (!s) return { text: 'Status indisponível', cls: 'neutral' };
-  if (!s.eq.installed) return { text: 'Sem Equalizer APO', cls: 'off' };
-  return s.apoOn ? { text: 'EQ ativo', cls: 'on' } : { text: 'EQ inativo nesta saída', cls: 'off' };
+  if (!s) return { text: t('Status indisponível'), cls: 'neutral' };
+  if (!s.eq.installed) return { text: t('Sem Equalizer APO'), cls: 'off' };
+  return s.apoOn ? { text: t('EQ ativo'), cls: 'on' } : { text: t('EQ inativo nesta saída'), cls: 'off' };
 }
 
 function paintOutputViews() {
@@ -674,10 +678,10 @@ async function openApoConfigurator() {
   try {
     await api('/audio/apo/open', { method: 'POST' });
   } catch (e) {
-    showToast(`Erro abrindo o configurador: ${e.message}`, false);
+    showToast(t('Erro abrindo o configurador: {erro}', { erro: e.message }), false);
     return;
   }
-  showToast('Aceite o aviso do Windows no PC.');
+  showToast(t('Aceite o aviso do Windows no PC.'));
 }
 
 async function paintGuide(container) {
@@ -685,36 +689,36 @@ async function paintGuide(container) {
   try {
     status = await fetchOutputStatus();
   } catch (e) {
-    container.replaceChildren(guideRow(false, 'Erro lendo o estado do som', e.message));
+    container.replaceChildren(guideRow(false, t('Erro lendo o estado do som'), e.message));
     return;
   }
   const { eq, output, apoOn } = status;
-  const name = output?.name ?? 'saída padrão';
+  const name = output?.name ?? t('saída padrão');
   const rows = [];
 
   if (eq.installed) {
-    rows.push(guideRow(true, '1. Equalizer APO instalado'));
+    rows.push(guideRow(true, t('1. Equalizer APO instalado')));
   } else {
     const link = document.createElement('a');
     link.className = 'btn-ghost small';
     link.href = 'https://sourceforge.net/projects/equalizerapo/';
     link.target = '_blank';
     link.rel = 'noopener';
-    link.textContent = 'BAIXAR';
-    rows.push(guideRow(false, '1. Equalizer APO instalado', 'O equalizador usa o Equalizer APO, gratuito.', [link]));
+    link.textContent = t('BAIXAR');
+    rows.push(guideRow(false, t('1. Equalizer APO instalado'), t('O equalizador usa o Equalizer APO, gratuito.'), [link]));
   }
 
-  rows.push(guideRow(apoOn, `2. Saída atual: ${name}`, apoOn ? 'O EQ está ativo nela.' : 'O EQ está inativo nela.'));
+  rows.push(guideRow(apoOn, t('2. Saída atual: {nome}', { nome: name }), apoOn ? t('O EQ está ativo nela.') : t('O EQ está inativo nela.')));
 
   if (!apoOn) {
     rows.push(
       guideRow(
         false,
-        '3. Ative o APO nessa saída',
-        `Toque em ABRIR CONFIGURADOR, aceite o aviso do Windows no PC, marque ${name} na lista, clique em OK e reinicie se ele pedir.`,
+        t('3. Ative o APO nessa saída'),
+        t('Toque em ABRIR CONFIGURADOR, aceite o aviso do Windows no PC, marque {nome} na lista, clique em OK e reinicie se ele pedir.', { nome: name }),
         [
-          makeButton('ABRIR CONFIGURADOR', 'btn-solid small', openApoConfigurator),
-          makeButton('VERIFICAR DE NOVO', 'btn-ghost small', () => {
+          makeButton(t('ABRIR CONFIGURADOR'), 'btn-solid small', openApoConfigurator),
+          makeButton(t('VERIFICAR DE NOVO'), 'btn-ghost small', () => {
             paintGuide(container);
             refreshOutputViews();
           }),
@@ -725,17 +729,18 @@ async function paintGuide(container) {
 
   const note = document.createElement('p');
   note.className = 'guide-note';
-  note.textContent =
-    'O equalizador vale para todo o som da saída. Para cada app ir para uma saída diferente, use o botão de saída no canal do app.';
+  note.textContent = t(
+    'O equalizador vale para todo o som da saída. Para cada app ir para uma saída diferente, use o botão de saída no canal do app.'
+  );
   container.replaceChildren(...rows, note);
 }
 
 function openGuide() {
-  const modal = openModal('Como fazer o som obedecer', 'Passos com o estado atual do seu PC.');
+  const modal = openModal(t('Como fazer o som obedecer'), t('Passos com o estado atual do seu PC.'));
   const steps = document.createElement('div');
   steps.className = 'guide-steps';
   modal.body.append(steps);
-  modal.footer.append(makeButton('FECHAR', 'btn-ghost', () => modal.finish(null)));
+  modal.footer.append(makeButton(t('FECHAR'), 'btn-ghost', () => modal.finish(null)));
   paintGuide(steps);
 }
 
@@ -744,8 +749,8 @@ function buildOutputNotice() {
   notice.className = 'output-notice';
   notice.id = 'audio-output-notice';
   const text = document.createElement('span');
-  text.textContent = 'O equalizador não está ativo nesta saída.';
-  notice.append(text, makeButton('COMO ATIVAR', 'btn-ghost small', openGuide));
+  text.textContent = t('O equalizador não está ativo nesta saída.');
+  notice.append(text, makeButton(t('COMO ATIVAR'), 'btn-ghost small', openGuide));
   return notice;
 }
 
@@ -781,9 +786,9 @@ async function setDefaultDevice(id, flow, labelText, list) {
   const device = list.find((d) => d.id === id);
   try {
     await api('/audio/devices/default', { method: 'POST', body: JSON.stringify({ id, flow }) });
-    showToast(`${labelText}: ${device.name}`);
+    showToast(t('{rotulo}: {dispositivo}', { rotulo: labelText, dispositivo: device.name }));
   } catch (e) {
-    showToast(`Erro trocando ${labelText.toLowerCase()}: ${e.message}`, false);
+    showToast(t('Erro trocando {rotulo}: {erro}', { rotulo: labelText.toLowerCase(), erro: e.message }), false);
   }
   refreshOutputViews();
 }
@@ -798,12 +803,12 @@ async function refreshDevices() {
   try {
     status = await fetchOutputStatus();
   } catch (e) {
-    showToast(`Erro lendo saídas: ${e.message}`, false);
+    showToast(t('Erro lendo saídas: {erro}', { erro: e.message }), false);
     return;
   }
   devicesEl.replaceChildren(
-    deviceField('Saída', status.devices.render, 'render', [eqBadge()]),
-    deviceField('Entrada', status.devices.capture, 'capture')
+    deviceField(t('Saída'), status.devices.render, 'render', [eqBadge()]),
+    deviceField(t('Entrada'), status.devices.capture, 'capture')
   );
   paintOutputViews();
 }
@@ -819,25 +824,25 @@ function appOutputOf(pid) {
 async function paintAppOutput(pid, btn) {
   const deviceId = await appOutputOf(pid);
   if (!deviceId) {
-    btn.textContent = 'Padrão';
+    btn.textContent = t('Padrão');
     return;
   }
   const outputs = await outputList();
-  btn.textContent = outputs.find((d) => d.id === deviceId)?.name ?? 'Outra saída';
+  btn.textContent = outputs.find((d) => d.id === deviceId)?.name ?? t('Outra saída');
 }
 
 async function setAppOutput(pid, btn, output) {
   try {
     await api(`/audio/session/${pid}/output`, { method: 'POST', body: JSON.stringify({ deviceId: output.id }) });
   } catch (e) {
-    showToast(`Erro trocando saída do app: ${e.message}`, false);
+    showToast(t('Erro trocando saída do app: {erro}', { erro: e.message }), false);
     return;
   }
   appOutputCache.set(pid, { promise: Promise.resolve(output.id), at: Date.now() });
-  btn.textContent = output.id ? output.name : 'Padrão';
+  btn.textContent = output.id ? output.name : t('Padrão');
   if (!localStorage.getItem(APP_OUTPUT_TIP_KEY)) {
     localStorage.setItem(APP_OUTPUT_TIP_KEY, '1');
-    showToast('Pode precisar reabrir o som do app para trocar.');
+    showToast(t('Pode precisar reabrir o som do app para trocar.'));
   }
 }
 
@@ -847,13 +852,13 @@ async function pickAppOutput(pid, btn, label) {
   try {
     [outputs, current] = await Promise.all([outputList(), appOutputOf(pid)]);
   } catch (e) {
-    showToast(`Erro lendo saídas: ${e.message}`, false);
+    showToast(t('Erro lendo saídas: {erro}', { erro: e.message }), false);
     return;
   }
-  const modal = openModal(`Saída de ${label}`, 'Escolha por onde o som deste app sai.');
+  const modal = openModal(t('Saída de {nome}', { nome: label }), t('Escolha por onde o som deste app sai.'));
   const choices = document.createElement('div');
   choices.className = 'output-choices';
-  [{ id: null, name: 'Padrão do Windows' }, ...outputs].forEach((o) => {
+  [{ id: null, name: t('Padrão do Windows') }, ...outputs].forEach((o) => {
     choices.append(
       makeButton(o.name, o.id === current ? 'btn-solid' : 'btn-ghost', () => {
         modal.finish(null);
@@ -862,14 +867,14 @@ async function pickAppOutput(pid, btn, label) {
     );
   });
   modal.body.append(choices);
-  modal.footer.append(makeButton('CANCELAR', 'btn-ghost', () => modal.finish(null)));
+  modal.footer.append(makeButton(t('CANCELAR'), 'btn-ghost', () => modal.finish(null)));
 }
 
 function buildAppOutputButton(pid, label) {
   const btn = makeButton('…', 'app-output-btn', () => pickAppOutput(pid, btn, label));
-  btn.setAttribute('aria-label', `Saída de ${label}`);
+  btn.setAttribute('aria-label', t('Saída de {nome}', { nome: label }));
   paintAppOutput(pid, btn).catch(() => {
-    btn.textContent = 'Indisponível';
+    btn.textContent = t('Indisponível');
     btn.disabled = true;
   });
   return btn;
@@ -884,7 +889,7 @@ async function refreshEq() {
     document.getElementById('audio-eq-auto').replaceChildren();
     const hint = document.createElement('div');
     hint.className = 'audio-empty-hint';
-    hint.textContent = `Erro lendo EQ: ${e.message}`;
+    hint.textContent = t('Erro lendo EQ: {erro}', { erro: e.message });
     eqEl.appendChild(hint);
     return;
   }
@@ -898,8 +903,9 @@ async function refreshEq() {
     document.getElementById('audio-eq-auto').replaceChildren();
     const hint = document.createElement('div');
     hint.className = 'audio-eq-hint';
-    hint.textContent =
-      'Precisa do Equalizer APO (driver de áudio free, usa a extensão nativa de áudio do Windows) instalado pra graves/agudos funcionarem. Baixa, instala e escolhe seu dispositivo de playback no assistente deles (uma vez só) — o rigdeck cuida do resto sozinho a partir daí.';
+    hint.textContent = t(
+      'Graves e agudos precisam do Equalizer APO instalado. É um driver de áudio grátis, que usa a extensão de áudio do próprio Windows. Baixe, instale e escolha sua saída de som no assistente dele, uma vez só. O RigDeck cuida do resto.'
+    );
 
     const actions = document.createElement('div');
     actions.className = 'editor-actions';
@@ -909,11 +915,11 @@ async function refreshEq() {
     installLink.href = 'https://sourceforge.net/projects/equalizerapo/';
     installLink.target = '_blank';
     installLink.rel = 'noopener';
-    installLink.textContent = '⬇ BAIXAR EQUALIZER APO';
+    installLink.textContent = t('⬇ BAIXAR EQUALIZER APO');
 
     const checkBtn = document.createElement('button');
     checkBtn.className = 'btn-ghost small';
-    checkBtn.textContent = '🔄 JÁ INSTALEI, VERIFICAR';
+    checkBtn.textContent = t('🔄 JÁ INSTALEI, VERIFICAR');
     checkBtn.onclick = refreshEq;
 
     actions.append(installLink, checkBtn);
@@ -928,21 +934,21 @@ async function refreshEq() {
 const voiceEl = document.getElementById('audio-voice');
 
 const VOICE_PRESETS = [
-  ['none', 'Nenhum'],
-  ['femalePitch', 'Voz Feminina'],
-  ['malePitch', 'Voz Masculina'],
-  ['heliumPitch', 'Hélio'],
-  ['babyPitch', 'Bebê'],
-  ['robot', 'Robô'],
-  ['radio', 'Rádio'],
-  ['alien', 'Alien'],
-  ['mutation', 'Mutação'],
-  ['silence', 'Silêncio'],
+  { key: 'none', label: 'Nenhum' },
+  { key: 'femalePitch', label: 'Voz Feminina' },
+  { key: 'malePitch', label: 'Voz Masculina' },
+  { key: 'heliumPitch', label: 'Hélio' },
+  { key: 'babyPitch', label: 'Bebê' },
+  { key: 'robot', label: 'Robô' },
+  { key: 'radio', label: 'Rádio' },
+  { key: 'alien', label: 'Alien' },
+  { key: 'mutation', label: 'Mutação' },
+  { key: 'silence', label: 'Silêncio' },
 ];
 
 function setVoice(body) {
   return api('/audio/voice', { method: 'POST', body: JSON.stringify(body) }).catch((e) =>
-    showToast(`Erro no efeito de voz: ${e.message}`, false)
+    showToast(t('Erro no efeito de voz: {erro}', { erro: e.message }), false)
   );
 }
 
@@ -954,7 +960,7 @@ async function refreshVoice() {
     voiceEl.innerHTML = '';
     const hint = document.createElement('div');
     hint.className = 'audio-empty-hint';
-    hint.textContent = `Erro lendo voz: ${e.message}`;
+    hint.textContent = t('Erro lendo voz: {erro}', { erro: e.message });
     voiceEl.appendChild(hint);
     return;
   }
@@ -964,8 +970,9 @@ async function refreshVoice() {
   if (!state.running) {
     const hint = document.createElement('div');
     hint.className = 'audio-eq-hint';
-    hint.textContent =
-      'Precisa do Clownfish Voice Changer aberto (freeware, muda a voz em qualquer app -- Discord, jogos, etc). Abre uma vez, o rigdeck controla o resto por fora.';
+    hint.textContent = t(
+      'Precisa do Clownfish Voice Changer aberto. É grátis e muda a voz em qualquer app, como Discord e jogos. Abra uma vez e o RigDeck controla o resto.'
+    );
 
     const actions = document.createElement('div');
     actions.className = 'editor-actions';
@@ -975,11 +982,11 @@ async function refreshVoice() {
     installLink.href = 'https://clownfish-translator.com/voicechanger/';
     installLink.target = '_blank';
     installLink.rel = 'noopener';
-    installLink.textContent = '⬇ BAIXAR CLOWNFISH';
+    installLink.textContent = t('⬇ BAIXAR CLOWNFISH');
 
     const checkBtn = document.createElement('button');
     checkBtn.className = 'btn-ghost small';
-    checkBtn.textContent = '🔄 JÁ ABRI, VERIFICAR';
+    checkBtn.textContent = t('🔄 JÁ ABRI, VERIFICAR');
     checkBtn.onclick = refreshVoice;
 
     actions.append(installLink, checkBtn);
@@ -989,11 +996,11 @@ async function refreshVoice() {
 
   const grid = document.createElement('div');
   grid.className = 'audio-sounds-grid';
-  VOICE_PRESETS.forEach(([key, label]) => {
+  VOICE_PRESETS.forEach(({ key, label }) => {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'sound-chip';
-    chip.textContent = `🎙 ${label}`;
+    chip.textContent = `🎙 ${t(label)}`;
     chip.onclick = () => setVoice({ voice: key });
     grid.appendChild(chip);
   });
@@ -1010,21 +1017,21 @@ function buildSoundChip(sound) {
 
   const label = document.createElement('span');
   label.textContent = `${sound.keybind ? '⌨️' : '🔊'} ${sound.name}`;
-  if (sound.keybind) label.title = `Aciona o Soundboard do Discord (atalho: ${sound.keybind})`;
+  if (sound.keybind) label.title = t('Aciona o Soundboard do Discord (atalho: {atalho})', { atalho: sound.keybind });
 
   const del = document.createElement('span');
   del.className = 'sound-chip-del';
   del.textContent = '×';
-  del.title = 'Remover';
+  del.title = t('Remover');
   del.setAttribute('role', 'button');
   del.setAttribute('tabindex', '0');
-  del.setAttribute('aria-label', `Remover ${sound.name}`);
+  del.setAttribute('aria-label', t('Remover {nome}', { nome: sound.name }));
   const removeSound = async () => {
     try {
       await api(`/sounds/${sound.id}`, { method: 'DELETE' });
       refreshSounds();
     } catch (err) {
-      showToast(`Erro removendo som: ${err.message}`, false);
+      showToast(t('Erro removendo som: {erro}', { erro: err.message }), false);
     }
   };
   del.onclick = (e) => {
@@ -1043,7 +1050,7 @@ function buildSoundChip(sound) {
     try {
       await api(`/sounds/${sound.id}/play`, { method: 'POST' });
     } catch (e) {
-      showToast(`Erro tocando som: ${e.message}`, false);
+      showToast(t('Erro tocando som: {erro}', { erro: e.message }), false);
     }
   };
   return chip;
@@ -1054,7 +1061,7 @@ async function refreshSounds() {
   try {
     sounds = await api('/sounds');
   } catch (e) {
-    showToast(`Erro lendo efeitos: ${e.message}`, false);
+    showToast(t('Erro lendo efeitos: {erro}', { erro: e.message }), false);
     return;
   }
   soundsEl.innerHTML = '';
@@ -1069,7 +1076,7 @@ document.getElementById('audio-sound-add').onclick = async () => {
   const path = pathInput.value.trim();
   const keybind = keybindInput.value.trim();
   if (!name || (!path && !keybind)) {
-    showToast('Preenche nome e (caminho ou atalho) do som.', false);
+    showToast(t('Preenche nome e (caminho ou atalho) do som.'), false);
     return;
   }
   try {
@@ -1079,7 +1086,7 @@ document.getElementById('audio-sound-add').onclick = async () => {
     keybindInput.value = '';
     refreshSounds();
   } catch (e) {
-    showToast(`Erro adicionando som: ${e.message}`, false);
+    showToast(t('Erro adicionando som: {erro}', { erro: e.message }), false);
   }
 };
 
@@ -1158,7 +1165,9 @@ function showMixerTab(name) {
   document.querySelectorAll('.mixer-panel').forEach((panel) => {
     panel.hidden = panel.id !== `mixer-panel-${name}`;
   });
-  localStorage.setItem('rigdeck.mixerTab', name);
+  try {
+    localStorage.setItem('rigdeck.mixerTab', name);
+  } catch {}
 }
 
 mixerTabs.forEach((tab, i) => {

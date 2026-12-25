@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon-180.png" />
   <meta name="theme-color" content="#0a0b0d" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
-  <script>try{var t=localStorage.getItem('rigdeck.theme');if(t&&t!=='padrao')document.documentElement.dataset.theme=t}catch(e){}</script>
+  <script>try{var t=localStorage.getItem('rigdeck.theme');if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'papel':'padrao';var a=JSON.parse(localStorage.getItem('rigdeck.accent.applied')||'null');if(a&&a.theme===(t||'padrao'))for(var k in a.vars)document.documentElement.style.setProperty(k,a.vars[k]);if(t&&t!=='padrao')document.documentElement.dataset.theme=t;var lg=localStorage.getItem('rigdeck.lang');if(!lg){lg=Object.keys(localStorage).some(function(k){return k.indexOf('rigdeck')===0})?'pt':'auto';localStorage.setItem('rigdeck.lang',lg)}if(lg==='en'||(lg!=='pt'&&!/^pt/i.test(navigator.language||''))){document.documentElement.lang='en';document.documentElement.style.visibility='hidden'}}catch(e){}</script>
   <link rel="stylesheet" href="/style.css" />
   <link rel="modulepreload" href="/api.js" />
   <link rel="modulepreload" href="/icon.js" />
@@ -25,6 +25,14 @@
   <link rel="modulepreload" href="/profiles.js" />
   <link rel="modulepreload" href="/widgets/clock.js" />
   <link rel="modulepreload" href="/widgets/clock-core.js" />
+  <link rel="modulepreload" href="/widgets/worldclock.js" />
+  <link rel="modulepreload" href="/widgets/worldclock-core.js" />
+  <link rel="modulepreload" href="/widgets/interval.js" />
+  <link rel="modulepreload" href="/widgets/interval-core.js" />
+  <link rel="modulepreload" href="/widgets/sleep-timer.js" />
+  <link rel="modulepreload" href="/widgets/sleep-timer-core.js" />
+  <link rel="modulepreload" href="/widgets/countdown.js" />
+  <link rel="modulepreload" href="/widgets/countdown-core.js" />
   <link rel="modulepreload" href="/state.js" />
   <link rel="modulepreload" href="/status.js" />
   <link rel="modulepreload" href="/toast.js" />
@@ -35,20 +43,69 @@
   <link rel="modulepreload" href="/context-menu.js" />
   <link rel="modulepreload" href="/apps.js" />
   <link rel="modulepreload" href="/theme.js" />
+  <link rel="modulepreload" href="/theme-core.js" />
   <link rel="modulepreload" href="/audio-mixer.js" />
   <link rel="modulepreload" href="/tile-drag.js" />
   <link rel="modulepreload" href="/widgets/registry.js" />
   <link rel="modulepreload" href="/widgets/games.js" />
+  <link rel="modulepreload" href="/widgets/open-program.js" />
   <link rel="modulepreload" href="/widgets/timers.js" />
   <link rel="modulepreload" href="/widgets/cs2.js" />
+  <link rel="modulepreload" href="/widgets/cs2-core.js" />
   <link rel="modulepreload" href="/widgets/system.js" />
+  <link rel="modulepreload" href="/widgets/notifications.js" />
+  <link rel="modulepreload" href="/widgets/notifications-core.js" />
+  <link rel="modulepreload" href="/widgets/night-light.js" />
+  <link rel="modulepreload" href="/tabs.js" />
+  <link rel="modulepreload" href="/tabs-core.js" />
   <link rel="modulepreload" href="/editor.js" />
   <link rel="modulepreload" href="/picker.js" />
   <link rel="modulepreload" href="/widgets/time-core.js" />
   <link rel="modulepreload" href="/volume-sender.js" />
   <link rel="modulepreload" href="/widgets/weather-codes.js" />
+  <link rel="modulepreload" href="/widgets/todo.js" />
+  <link rel="modulepreload" href="/widgets/todo-core.js" />
+  <link rel="modulepreload" href="/widgets/water.js" />
+  <link rel="modulepreload" href="/widgets/water-core.js" />
+  <link rel="modulepreload" href="/widgets/counter.js" />
+  <link rel="modulepreload" href="/widgets/counter-core.js" />
+  <link rel="modulepreload" href="/widgets/presentation.js" />
+  <link rel="modulepreload" href="/widgets/presentation-core.js" />
+  <link rel="modulepreload" href="/widgets/score.js" />
+  <link rel="modulepreload" href="/widgets/score-core.js" />
+  <link rel="modulepreload" href="/widgets/currency.js" />
+  <link rel="modulepreload" href="/widgets/currency-core.js" />
+  <link rel="modulepreload" href="/widgets/uptime.js" />
+  <link rel="modulepreload" href="/widgets/uptime-core.js" />
+  <link rel="modulepreload" href="/widgets/uptime-ask.js" />
+  <link rel="modulepreload" href="/widgets/feed.js" />
+  <link rel="modulepreload" href="/widgets/feed-core.js" />
+  <link rel="modulepreload" href="/widgets/feed-ask.js" />
+  <link rel="modulepreload" href="/widgets/disk.js" />
+  <link rel="modulepreload" href="/widgets/disk-core.js" />
+  <link rel="modulepreload" href="/widgets/perf.js" />
+  <link rel="modulepreload" href="/widgets/perf-core.js" />
+  <link rel="modulepreload" href="/widgets/draw.js" />
+  <link rel="modulepreload" href="/widgets/draw-core.js" />
+  <link rel="modulepreload" href="/widgets/note.js" />
+  <link rel="modulepreload" href="/widgets/note-core.js" />
+  <link rel="modulepreload" href="/widgets/brightness.js" />
+  <link rel="modulepreload" href="/widgets/brightness-core.js" />
+  <link rel="modulepreload" href="/widgets/habits.js" />
+  <link rel="modulepreload" href="/widgets/habits-core.js" />
+  <link rel="modulepreload" href="/widgets/calendar.js" />
+  <link rel="modulepreload" href="/widgets/calendar-core.js" />
+  <link rel="modulepreload" href="/widgets/reminders.js" />
+  <link rel="modulepreload" href="/widgets/reminders-core.js" />
+  <link rel="modulepreload" href="/widgets/battery.js" />
+  <link rel="modulepreload" href="/widgets/battery-core.js" />
+  <link rel="modulepreload" href="/widgets/servers.js" />
+  <link rel="modulepreload" href="/widgets/servers-core.js" />
+  <link rel="modulepreload" href="/widgets/volume.js" />
+  <link rel="modulepreload" href="/widgets/volume-core.js" />
 </head>
 <body>
+  <div id="deck-photo" class="deck-photo" aria-hidden="true" hidden></div>
   <div class="scanlines" aria-hidden="true"></div>
   <video id="nosleep-video" src="/nosleep.mp4" muted loop playsinline aria-hidden="true"
     style="position:fixed; width:1px; height:1px; opacity:0; pointer-events:none;"></video>
@@ -60,47 +117,49 @@
     </div>
     <div id="stats" class="stats"></div>
     <div class="header-right">
-      <button class="btn-ghost profile-btn" id="profile-btn" title="Perfis" aria-label="Perfis"><svg class="i" aria-hidden="true"><use href="#users"/></svg><span id="profile-name" hidden></span></button>
+      <button class="btn-ghost profile-btn" id="profile-btn" title="Perfis" aria-label="Perfis" data-t-attr="title, aria-label"><svg class="i" aria-hidden="true"><use href="#users"/></svg><span id="profile-name" hidden></span></button>
       <div id="status" class="status">
         <span class="led"></span>
-        <span id="status-text" class="sr-only">verificando</span>
+        <span id="status-text" class="sr-only" data-t="verificando">verificando</span>
       </div>
-      <button class="btn-ghost" id="toggle-fullscreen" title="Tela cheia" aria-label="Tela cheia" hidden><svg class="i" aria-hidden="true"><use href="#maximize"/></svg></button>
-      <button class="btn-ghost icon-only" id="toggle-edit" title="Configurar" aria-label="Configurar"><svg class="i" aria-hidden="true"><use href="#settings"/></svg></button>
+      <button class="btn-ghost" id="toggle-fullscreen" title="Tela cheia" aria-label="Tela cheia" data-t-attr="title, aria-label" hidden><svg class="i" aria-hidden="true"><use href="#maximize"/></svg></button>
+      <button class="btn-ghost icon-only" id="open-search" title="Buscar botão" aria-label="Buscar botão" data-t-attr="title, aria-label"><svg class="i" aria-hidden="true"><use href="#search"/></svg></button>
+      <button class="btn-ghost icon-only" id="toggle-edit" title="Configurar" aria-label="Configurar" data-t-attr="title, aria-label"><svg class="i" aria-hidden="true"><use href="#settings"/></svg></button>
     </div>
   </header>
 
+  <nav id="deck-tabs" class="deck-tabs" aria-label="Abas" data-t-attr="aria-label"></nav>
   <div id="breadcrumb" class="breadcrumb"></div>
 
   <main id="grid" aria-label="Presets"></main>
   <div id="grid-dots" class="grid-dots"></div>
 
   <footer id="media-bar" class="media-bar">
-    <button class="media-btn" data-action="PREV" title="Faixa anterior" aria-label="Faixa anterior"><svg class="i" aria-hidden="true"><use href="#skip-back"/></svg></button>
-    <button class="media-btn" data-action="PLAY_PAUSE" title="Play/Pause" aria-label="Play/Pause"><svg class="i" aria-hidden="true"><use href="#play"/></svg></button>
-    <button class="media-btn" data-action="NEXT" title="Próxima faixa" aria-label="Próxima faixa"><svg class="i" aria-hidden="true"><use href="#skip-forward"/></svg></button>
+    <button class="media-btn" data-action="PREV" title="Faixa anterior" aria-label="Faixa anterior" data-t-attr="title, aria-label"><svg class="i" aria-hidden="true"><use href="#skip-back"/></svg></button>
+    <button class="media-btn" data-action="PLAY_PAUSE" title="Play/Pause" aria-label="Play/Pause" data-t-attr="title, aria-label"><svg class="i" aria-hidden="true"><use href="#play"/></svg></button>
+    <button class="media-btn" data-action="NEXT" title="Próxima faixa" aria-label="Próxima faixa" data-t-attr="title, aria-label"><svg class="i" aria-hidden="true"><use href="#skip-forward"/></svg></button>
     <span class="media-sep"></span>
-    <button class="media-btn" data-action="VOLUME_DOWN" title="Volume -" aria-label="Diminuir volume"><svg class="i" aria-hidden="true"><use href="#volume-1"/></svg></button>
-    <button class="media-btn" data-action="VOLUME_UP" title="Volume +" aria-label="Aumentar volume"><svg class="i" aria-hidden="true"><use href="#volume-2"/></svg></button>
-    <button class="media-btn" data-action="MUTE" title="Mudo" aria-label="Mudo"><svg class="i" aria-hidden="true"><use href="#volume-x"/></svg></button>
+    <button class="media-btn" data-action="VOLUME_DOWN" title="Volume -" aria-label="Diminuir volume" data-t-attr="title, aria-label"><svg class="i" aria-hidden="true"><use href="#volume-1"/></svg></button>
+    <button class="media-btn" data-action="VOLUME_UP" title="Volume +" aria-label="Aumentar volume" data-t-attr="title, aria-label"><svg class="i" aria-hidden="true"><use href="#volume-2"/></svg></button>
+    <button class="media-btn" data-action="MUTE" title="Mudo" aria-label="Mudo" data-t-attr="title, aria-label"><svg class="i" aria-hidden="true"><use href="#volume-x"/></svg></button>
     <span class="media-sep"></span>
-    <button class="media-btn" id="open-audio-mixer" title="Mixer de som" aria-label="Mixer de som"><svg class="i" aria-hidden="true"><use href="#sliders-vertical"/></svg></button>
-    <button class="media-btn" id="open-screens" title="Ver telas do PC" aria-label="Ver telas do PC"><svg class="i" aria-hidden="true"><use href="#monitor"/></svg></button>
-    <button class="media-btn" id="open-apps" title="Apps abertos" aria-label="Apps abertos"><svg class="i" aria-hidden="true"><use href="#layout-grid"/></svg></button>
+    <button class="media-btn" id="open-audio-mixer" title="Mixer de som" aria-label="Mixer de som" data-t-attr="title, aria-label"><svg class="i" aria-hidden="true"><use href="#sliders-vertical"/></svg></button>
+    <button class="media-btn" id="open-screens" title="Ver telas do PC" aria-label="Ver telas do PC" data-t-attr="title, aria-label"><svg class="i" aria-hidden="true"><use href="#monitor"/></svg></button>
+    <button class="media-btn" id="open-apps" title="Apps abertos" aria-label="Apps abertos" data-t-attr="title, aria-label"><svg class="i" aria-hidden="true"><use href="#layout-grid"/></svg></button>
   </footer>
 
-  <section id="audio-mixer">
+  <section id="audio-mixer" role="dialog" aria-modal="true" aria-label="Mixer de som" data-t-attr="aria-label">
     <div class="editor-inner">
       <div class="mixer-head">
-        <h2><span class="tag">AUDIO</span> Mixer de Som</h2>
-        <button class="btn-ghost" id="audio-mixer-close">FECHAR</button>
+        <h2><span class="tag" data-t="AUDIO">AUDIO</span> <span data-t="Mixer de Som">Mixer de Som</span></h2>
+        <button class="btn-ghost" id="audio-mixer-close" data-t="FECHAR">FECHAR</button>
       </div>
-      <div class="mixer-tabs" role="tablist" aria-label="Seções do mixer">
-        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-canais" aria-controls="mixer-panel-canais" data-tab="canais"><svg class="i" aria-hidden="true"><use href="#sliders-vertical"/></svg> Canais</button>
-        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-eq" aria-controls="mixer-panel-eq" data-tab="eq"><svg class="i" aria-hidden="true"><use href="#audio-lines"/></svg> Equalizador</button>
-        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-auto" aria-controls="mixer-panel-auto" data-tab="auto"><svg class="i" aria-hidden="true"><use href="#gamepad-2"/></svg> Automático</button>
-        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-voz" aria-controls="mixer-panel-voz" data-tab="voz"><svg class="i" aria-hidden="true"><use href="#mic"/></svg> Voz</button>
-        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-efeitos" aria-controls="mixer-panel-efeitos" data-tab="efeitos"><svg class="i" aria-hidden="true"><use href="#music"/></svg> Efeitos</button>
+      <div class="mixer-tabs" role="tablist" aria-label="Seções do mixer" data-t-attr="aria-label">
+        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-canais" aria-controls="mixer-panel-canais" data-tab="canais"><svg class="i" aria-hidden="true"><use href="#sliders-vertical"/></svg> <span data-t="Canais">Canais</span></button>
+        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-eq" aria-controls="mixer-panel-eq" data-tab="eq"><svg class="i" aria-hidden="true"><use href="#audio-lines"/></svg> <span data-t="Equalizador">Equalizador</span></button>
+        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-auto" aria-controls="mixer-panel-auto" data-tab="auto"><svg class="i" aria-hidden="true"><use href="#gamepad-2"/></svg> <span data-t="Automático">Automático</span></button>
+        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-voz" aria-controls="mixer-panel-voz" data-tab="voz"><svg class="i" aria-hidden="true"><use href="#mic"/></svg> <span data-t="Voz">Voz</span></button>
+        <button type="button" role="tab" class="mixer-tab" id="mixer-tab-efeitos" aria-controls="mixer-panel-efeitos" data-tab="efeitos"><svg class="i" aria-hidden="true"><use href="#music"/></svg> <span data-t="Efeitos">Efeitos</span></button>
       </div>
       <div class="mixer-panel" role="tabpanel" id="mixer-panel-canais" aria-labelledby="mixer-tab-canais">
         <div id="audio-devices"></div>
@@ -118,48 +177,57 @@
       <div class="mixer-panel" role="tabpanel" id="mixer-panel-efeitos" aria-labelledby="mixer-tab-efeitos">
         <div id="audio-sounds" class="audio-sounds-grid"></div>
         <div class="audio-add-sound">
-          <input id="audio-sound-name" placeholder="Nome (ex: Buzina)" />
-          <input id="audio-sound-path" placeholder="Caminho do arquivo (opcional se usar atalho)" />
-          <input id="audio-sound-keybind" placeholder="Atalho do Discord (opcional, ex: ctrl+1)" />
-          <button class="btn-ghost small" id="audio-sound-add">+ SOM</button>
+          <input id="audio-sound-name" placeholder="Nome (ex: Buzina)" data-t-attr="placeholder" />
+          <input id="audio-sound-path" placeholder="Caminho do arquivo (opcional se usar atalho)" data-t-attr="placeholder" />
+          <input id="audio-sound-keybind" placeholder="Atalho do Discord (opcional, ex: ctrl+1)" data-t-attr="placeholder" />
+          <button class="btn-ghost small" id="audio-sound-add" data-t="+ SOM">+ SOM</button>
         </div>
       </div>
     </div>
   </section>
 
-  <section id="screens">
+  <section id="screens" role="dialog" aria-modal="true" aria-label="Prévia dos monitores" data-t-attr="aria-label">
     <div class="editor-inner">
-      <h2><span class="tag">TELAS</span> Prévia dos monitores</h2>
+      <h2><span class="tag" data-t="TELAS">TELAS</span> <span data-t="Prévia dos monitores">Prévia dos monitores</span></h2>
       <div id="screens-list" class="screens-list"></div>
       <div class="editor-actions">
-        <button class="btn-solid" id="screens-refresh">🔄 ATUALIZAR</button>
-        <button class="btn-ghost" id="screens-close">FECHAR</button>
+        <button class="btn-solid" id="screens-refresh" data-t="🔄 ATUALIZAR">🔄 ATUALIZAR</button>
+        <button class="btn-ghost" id="screens-close" data-t="FECHAR">FECHAR</button>
       </div>
     </div>
   </section>
 
-  <section id="apps">
+  <section id="apps" role="dialog" aria-modal="true" aria-label="Apps abertos" data-t-attr="aria-label">
     <div class="editor-inner">
-      <h2><span class="tag">APPS</span> Apps abertos</h2>
+      <h2><span class="tag" data-t="APPS">APPS</span> <span data-t="Apps abertos">Apps abertos</span></h2>
       <div id="apps-list" class="apps-list"></div>
       <div class="editor-actions">
-        <button class="btn-solid" id="apps-refresh">🔄 ATUALIZAR</button>
-        <button class="btn-ghost" id="apps-close">FECHAR</button>
+        <button class="btn-solid" id="apps-refresh" data-t="🔄 ATUALIZAR">🔄 ATUALIZAR</button>
+        <button class="btn-ghost" id="apps-close" data-t="FECHAR">FECHAR</button>
       </div>
     </div>
   </section>
 
-  <section id="widget-panel">
+  <section id="widget-panel" role="dialog" aria-modal="true" aria-labelledby="widget-panel-title">
     <div class="editor-inner">
       <div class="mixer-head">
         <h2 id="widget-panel-title"></h2>
-        <button class="btn-ghost" id="widget-panel-close">FECHAR</button>
+        <button class="btn-ghost" id="widget-panel-close" data-t="FECHAR">FECHAR</button>
       </div>
       <div id="widget-panel-body"></div>
     </div>
   </section>
 
-  <div id="toast"></div>
+  <section id="rest" role="dialog" aria-modal="true" aria-label="Tela de descanso. Toque para voltar ao deck." data-t-attr="aria-label">
+    <div id="rest-box" class="rest-box">
+      <p id="rest-time" class="rest-time"></p>
+      <p id="rest-date" class="rest-date"></p>
+      <p id="rest-weather" class="rest-extra" hidden></p>
+      <p id="rest-music" class="rest-extra" hidden></p>
+    </div>
+  </section>
+
+  <div id="toast" role="status" aria-live="polite"></div>
 
   <script type="module" src="/app.js"></script>
 </body>
