@@ -1,9 +1,10 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { KeyedError } from './messages.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { callPsWorker } from './ps-worker.js';
+import { callPsWorker, runPsScript } from './ps-worker.js';
 import { describeExes, pickDisplayName, prettifyProcessName } from './friendly-names.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -93,46 +94,72 @@ export async function setAudioVolume({ target, pid, volume, muted }: SetVolumePa
 
 type MeterCallback = (data: Record<string, unknown>) => void;
 
-let meterProcess: ChildProcess | null = null;
-const meterSubscribers = new Set<MeterCallback>();
+export function createMeterStream(spawnProc: () => ChildProcess) {
+  const subscribers = new Set<MeterCallback>();
+  let proc: ChildProcess | null = null;
+
+  function emit(data: Record<string, unknown>): void {
+    for (const cb of subscribers) cb(data);
+  }
+
+  function start(): void {
+    if (proc) return;
+    const child = spawnProc();
+    proc = child;
+    readline.createInterface({ input: child.stdout! }).on('line', (line) => {
+      if (!line.trim()) return;
+      let data: Record<string, unknown>;
+      try {
+        data = JSON.parse(line);
+      } catch {
+        return;
+      }
+      emit(data);
+    });
+    child.on('exit', () => {
+      if (proc !== child) return;
+      proc = null;
+      if (subscribers.size > 0) start();
+    });
+    child.on('error', () => {
+      if (proc === child) proc = null;
+    });
+  }
+
+  function stop(): void {
+    const current = proc;
+    proc = null;
+    current?.kill();
+  }
+
+  return {
+    emit,
+    stop,
+    subscribe(callback: MeterCallback): () => void {
+      if (subscribers.size === 0) start();
+      subscribers.add(callback);
+      return () => {
+        subscribers.delete(callback);
+        if (subscribers.size === 0) stop();
+      };
+    },
+  };
+}
+
+const meters = createMeterStream(() =>
+  spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', METERS_STREAM_SCRIPT])
+);
 
 function broadcastAudioStateChanged(): void {
-  for (const cb of meterSubscribers) cb({ type: 'state-changed' });
-}
-
-function startMeterStream(): void {
-  if (meterProcess) return;
-  meterProcess = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', METERS_STREAM_SCRIPT]);
-  const rl = readline.createInterface({ input: meterProcess.stdout! });
-  rl.on('line', (line) => {
-    if (!line.trim()) return;
-    let data: Record<string, unknown>;
-    try {
-      data = JSON.parse(line);
-    } catch {
-      return;
-    }
-    for (const cb of meterSubscribers) cb(data);
-  });
-  meterProcess.on('exit', () => {
-    meterProcess = null;
-    if (meterSubscribers.size > 0) startMeterStream();
-  });
-}
-
-function stopMeterStream(): void {
-  if (!meterProcess) return;
-  meterProcess.kill();
-  meterProcess = null;
+  meters.emit({ type: 'state-changed' });
 }
 
 export function subscribeMeters(callback: MeterCallback): () => void {
-  if (meterSubscribers.size === 0) startMeterStream();
-  meterSubscribers.add(callback);
-  return () => {
-    meterSubscribers.delete(callback);
-    if (meterSubscribers.size === 0) stopMeterStream();
-  };
+  return meters.subscribe(callback);
+}
+
+export function stopMeterStream(): void {
+  meters.stop();
 }
 
 export function clampDb(v: unknown, fallback: number, min = -12, max = 12): number {
@@ -221,16 +248,48 @@ function runVoiceScript(args: string[]): Promise<any> {
         try {
           resolve(JSON.parse(String(stdout).trim()));
         } catch {
-          reject(new Error(`bad script output: ${String(stdout).slice(0, 200)}`));
+          reject(new KeyedError('bad script output: {saida}', { saida: String(stdout).slice(0, 200) }));
         }
       }
     );
   });
 }
 
-export async function getVoiceState(): Promise<{ running: boolean }> {
-  const result = await runVoiceScript(['-DetectOnly']).catch(() => ({ ok: false }));
-  return { running: !!result.ok };
+export function createVoiceStateCache(read: () => Promise<{ running: boolean }>, ttl = 3000, now = Date.now) {
+  let entry: { promise: Promise<{ running: boolean }>; at: number | null } | null = null;
+  return {
+    get(): Promise<{ running: boolean }> {
+      if (entry && (entry.at === null || now() - entry.at < ttl)) return entry.promise;
+      const current: NonNullable<typeof entry> = { promise: read(), at: null };
+      entry = current;
+      current.promise.then(
+        () => {
+          current.at = now();
+        },
+        () => {
+          if (entry === current) entry = null;
+        }
+      );
+      return current.promise;
+    },
+    clear(): void {
+      entry = null;
+    },
+  };
+}
+
+async function readVoiceRunning(): Promise<{ running: boolean }> {
+  try {
+    return { running: !!JSON.parse(await runPsScript('fast', 'send-voice-effect.ps1', { DetectOnly: true }, 5000)).ok };
+  } catch {
+    return { running: false };
+  }
+}
+
+const voiceState = createVoiceStateCache(readVoiceRunning);
+
+export function getVoiceState(): Promise<{ running: boolean }> {
+  return voiceState.get();
 }
 
 export interface VoiceEffectParams {
@@ -248,12 +307,12 @@ export function buildVoiceArgs({ voice, pitch, enabled }: VoiceEffectParams): st
     return ['-Command', '3', '-Arg1', String(VOICE_EFFECTS.customPitch), '-Arg2', String(clamped)];
   }
   const id = voice ? VOICE_EFFECTS[voice] : undefined;
-  if (id == null) throw new Error(`efeito de voz desconhecido: ${voice}`);
+  if (id == null) throw new KeyedError('efeito de voz desconhecido: {voz}', { voz: String(voice) });
   return ['-Command', '3', '-Arg1', String(id)];
 }
 
 export async function setVoiceEffect(params: VoiceEffectParams): Promise<any> {
-  const result = await runVoiceScript(buildVoiceArgs(params));
+  const result = await runVoiceScript(buildVoiceArgs(params)).finally(() => voiceState.clear());
   if (!result.ok) throw new Error(result.error || 'falha desconhecida');
   return result;
 }

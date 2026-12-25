@@ -1,10 +1,13 @@
 import { api } from './api.js';
+import { t } from './i18n.js';
 import { state } from './state.js';
 import { showToast } from './toast.js';
-import { createMany } from './editor.js';
+import { duplicatePreset } from './duplicate.js';
 import { confirmDialog } from './confirm.js';
 import { otherProfiles, copyToProfile } from './profiles.js';
-import { resizeTile } from './grid.js';
+import { newTab, resizeTile } from './grid.js';
+import { WIDGETS, openWidgetPanel } from './widgets/registry.js';
+import { blockedByLock, readEditLock } from './edit-lock-core.js';
 
 let menuEl = null;
 
@@ -21,19 +24,23 @@ function itemsFor(tile) {
   const preset = tile && state.presets.find((p) => p.id === tile.dataset.presetId);
   if (!preset) {
     return [
-      ['＋ Adicionar botão…', () => { location.href = '/config/?add=1' + (state.currentFolderId ? '&folder=' + state.currentFolderId : ''); }],
+      [t('＋ Adicionar botão…'), () => { location.href = '/config/?add=1' + (state.currentFolderId ? '&folder=' + state.currentFolderId : ''); }],
+      [t('＋ Nova aba…'), newTab],
     ];
   }
   const isFolder = preset.kind === 'folder';
+  const hasPanelItem = preset.kind === 'widget' && WIDGETS.get(preset.widget?.type)?.menuPanel;
   return [
-    [isFolder ? '↳ Abrir' : '▶ Executar', () => tile.click()],
-    ['✎ Editar…', () => { location.href = '/config/?id=' + preset.id; }],
-    [preset.pinned ? '☆ Desafixar' : '★ Fixar na primeira página', () => api(`/presets/${preset.id}`, { method: 'PUT', body: JSON.stringify({ pinned: !preset.pinned }) }).then(refresh)],
-    ...(preset.kind === 'widget' ? [['⤡ Redimensionar', () => resizeTile(tile)]] : []),
-    ['⧉ Duplicar', () => duplicate(preset)],
-    ...(otherProfiles().length ? [['⇄ Copiar para outro perfil…', () => copyToProfile(preset)]] : []),
+    hasPanelItem
+      ? [t('☰ Abrir painel…'), () => openWidgetPanel(preset)]
+      : [isFolder ? t('↳ Abrir') : t('▶ Executar'), () => tile.click()],
+    [t('✎ Editar…'), () => { location.href = '/config/?id=' + preset.id; }],
+    [preset.pinned ? t('☆ Desafixar') : t('★ Fixar na primeira página'), () => api(`/presets/${preset.id}`, { method: 'PUT', body: JSON.stringify({ pinned: !preset.pinned }) }).then(refresh)],
+    ...(preset.kind === 'widget' ? [[t('⤡ Redimensionar'), () => resizeTile(tile)]] : []),
+    [t('⧉ Duplicar'), () => duplicate(preset)],
+    ...(otherProfiles().length ? [[t('⇄ Copiar para outro perfil…'), () => copyToProfile(preset)]] : []),
     'sep',
-    [isFolder ? '🗑 Remover pasta (e o que tem dentro)' : '🗑 Remover', () => remove(preset), true],
+    [isFolder ? t('🗑 Remover pasta (e o que tem dentro)') : t('🗑 Remover'), () => remove(preset), true],
   ];
 }
 
@@ -47,17 +54,31 @@ function descendants(id) {
 
 async function remove(preset) {
   const inside = preset.kind === 'folder' ? descendants(preset.id) : [];
-  const extra = inside.length ? ` e ${inside.length} item(ns) dentro dela` : '';
-  if (!(await confirmDialog(`Remover "${preset.name}"${extra}?`, { okLabel: 'Remover', danger: true }))) return;
+  const question = inside.length === 1
+    ? t('Remover "{nome}" e 1 item(ns) dentro dela?', { nome: preset.name })
+    : inside.length
+      ? t('Remover "{nome}" e {total} item(ns) dentro dela?', { nome: preset.name, total: inside.length })
+      : t('Remover "{nome}"?', { nome: preset.name });
+  if (!(await confirmDialog(question, { okLabel: t('Remover'), danger: true }))) return;
   for (const id of [...inside, preset.id]) await api(`/presets/${id}`, { method: 'DELETE' });
   if (state.currentFolderId === preset.id) state.currentFolderId = preset.parentId || null;
   refresh();
-  showToast(`"${preset.name}" removido.`);
+  showToast(t('"{nome}" removido.', { nome: preset.name }));
+}
+
+function tabItems(id) {
+  const tab = state.presets.find((p) => p.id === id);
+  return [
+    [t('✎ Editar aba…'), () => { location.href = '/config/?folder=' + id; }],
+    'sep',
+    [t('🗑 Remover aba (e o que tem dentro)'), () => remove(tab), true],
+  ];
 }
 
 async function duplicate(preset) {
-  const { id: _id, ...copy } = preset;
-  await createMany([{ ...copy, name: `${preset.name} (cópia)`, pinned: false }]);
+  const { root } = await duplicatePreset(state.presets, preset.id);
+  refresh();
+  showToast(t('"{nome}" adicionado.', { nome: root.name }));
 }
 
 function show(x, y, items) {
@@ -81,7 +102,7 @@ function show(x, y, items) {
       try {
         await run();
       } catch (e) {
-        showToast(`Erro: ${e.message}`, false);
+        showToast(t('Erro: {erro}', { erro: e.message }), false);
       }
     };
     menuEl.append(btn);
@@ -94,15 +115,20 @@ function show(x, y, items) {
 }
 
 document.addEventListener('contextmenu', (e) => {
-  const t = e.target;
-  if (t.closest('#audio-mixer, .picker-overlay, input, textarea, select, header, footer, #stats')) return;
-  const tile = t.closest('.tile');
+  const target = e.target;
+  if (target.closest('#audio-mixer, .picker-overlay, input, textarea, select, header, footer, #stats')) return;
+  const tile = target.closest('.tile');
   if (tile && !tile.dataset.presetId) {
     e.preventDefault();
     return;
   }
   e.preventDefault();
-  show(e.clientX, e.clientY, itemsFor(tile));
+  const tab = target.closest('[data-tab-id]');
+  if (blockedByLock(readEditLock(localStorage), 'edit-menu')) {
+    if (tab || (tile && !tile.dataset.hold)) showToast(t('Edição travada neste aparelho'));
+    return;
+  }
+  show(e.clientX, e.clientY, tab ? tabItems(tab.dataset.tabId) : itemsFor(tile));
 });
 
 document.addEventListener('mousedown', (e) => {

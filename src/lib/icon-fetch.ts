@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { KeyedError } from './messages.js';
 import path from 'node:path';
 import https from 'node:https';
 import crypto from 'node:crypto';
@@ -7,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const CACHE_DIR = process.env.ICON_CACHE_DIR ?? path.join(__dirname, '..', '..', 'icon-cache');
 const INDEX_PATH = path.join(CACHE_DIR, 'index.json');
+const HTTP_TIMEOUT_MS = 10_000;
 
 type CacheIndex = Record<string, string | null>;
 
@@ -35,8 +37,8 @@ export function cacheKeyFor(name: string, target?: string | null): string {
 
 function httpsGetJson(url: string, redirectsLeft = 5): Promise<{ items?: Array<{ type: string; id: number }> }> {
   return new Promise((resolve, reject) => {
-    https
-      .get(url, { headers: { 'User-Agent': 'rigdeck' } }, (res) => {
+    const req = https
+      .get(url, { headers: { 'User-Agent': 'rigdeck' }, timeout: HTTP_TIMEOUT_MS }, (res) => {
         if ([301, 302, 303, 307, 308].includes(res.statusCode ?? 0) && res.headers.location) {
           res.resume();
           if (redirectsLeft <= 0) return reject(new Error('redirect demais'));
@@ -45,7 +47,7 @@ function httpsGetJson(url: string, redirectsLeft = 5): Promise<{ items?: Array<{
         }
         if (res.statusCode !== 200) {
           res.resume();
-          return reject(new Error(`status ${res.statusCode}`));
+          return reject(new KeyedError('status {codigo}', { codigo: res.statusCode ?? 0 }));
         }
         let data = '';
         res.on('data', (c) => (data += c));
@@ -58,13 +60,14 @@ function httpsGetJson(url: string, redirectsLeft = 5): Promise<{ items?: Array<{
         });
       })
       .on('error', reject);
+    req.on('timeout', () => req.destroy(new Error('tempo esgotado falando com a Steam')));
   });
 }
 
 function httpsDownload(url: string, destPath: string, redirectsLeft = 5): Promise<void> {
   return new Promise((resolve, reject) => {
-    https
-      .get(url, { headers: { 'User-Agent': 'rigdeck' } }, (res) => {
+    const req = https
+      .get(url, { headers: { 'User-Agent': 'rigdeck' }, timeout: HTTP_TIMEOUT_MS }, (res) => {
         if ([301, 302, 303, 307, 308].includes(res.statusCode ?? 0) && res.headers.location) {
           res.resume();
           if (redirectsLeft <= 0) return reject(new Error('redirect demais'));
@@ -73,7 +76,7 @@ function httpsDownload(url: string, destPath: string, redirectsLeft = 5): Promis
         }
         if (res.statusCode !== 200) {
           res.resume();
-          return reject(new Error(`status ${res.statusCode}`));
+          return reject(new KeyedError('status {codigo}', { codigo: res.statusCode ?? 0 }));
         }
         const file = fs.createWriteStream(destPath);
         res.pipe(file);
@@ -81,6 +84,7 @@ function httpsDownload(url: string, destPath: string, redirectsLeft = 5): Promis
         file.on('error', reject);
       })
       .on('error', reject);
+    req.on('timeout', () => req.destroy(new Error('tempo esgotado baixando o ícone')));
   });
 }
 

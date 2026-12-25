@@ -2,12 +2,24 @@ import { registerWidget, refreshWidgetTiles } from './registry.js';
 import { api } from '../api.js';
 import { showToast } from '../toast.js';
 import { openModal } from '../picker.js';
+import { confirmDialog } from '../confirm.js';
 import { weatherInfo, formatBps } from './weather-codes.js';
-import { musicTime } from './music-core.js';
+import { joinParts, humidityText, windText, tempText, feelsText, nowText, todayText, tomorrowText, shortDaysText, rainChanceText, rainAlertText, otherZoneText, shouldRetryWeather } from './weather-core.js';
+import { musicPosition, musicTime } from './music-core.js';
+import { activeIndex, parseLrc } from './lyrics-core.js';
 import { icon } from '../icon.js';
 import { weatherCityPref, saveProfilePrefs } from '../profile-prefs.js';
+import { t } from '../i18n.js';
 
 const CITY_KEY = 'rigdeck.weatherCity';
+const LYRICS_KEY = 'rigdeck.lyrics';
+const LYRICS_NOTICE_KEY = 'rigdeck.lyricsNotice';
+const lyricsNotice = () => t('Para buscar a letra, o nome da música e do artista vão para lrclib.net.');
+const LYRICS_PAUSE_MS = 5000;
+const LYRICS_RETRY_MS = 15000;
+const LYRICS_FOLLOW_MS = 250;
+const lyricsOn = () => localStorage.getItem(LYRICS_KEY) === '1';
+const trackKey = (data) => (data?.title ? `${data.title}|${data.artist ?? ''}|${Math.round(data.duration ?? 0)}` : '');
 const cityName = (city) => city.split('@')[0];
 const WEATHER_HOURS = 12;
 const WEATHER_MS = 600000;
@@ -23,6 +35,11 @@ function el(tag, className, text) {
 
 function setText(node, text) {
   if (node.textContent !== text) node.textContent = text;
+}
+
+function setValue(node, text) {
+  setText(node, text);
+  node.classList.toggle('widget-long', text.length > 8);
 }
 
 function faceParts(face) {
@@ -61,8 +78,8 @@ function paintMicFace(face, mic) {
   face.classList.add('widget-mic');
   face.classList.toggle('on', mic.available && !mic.muted);
   face.classList.toggle('off', mic.available && mic.muted);
-  setText(value, mic.available && mic.muted ? '🔇' : '🎙️');
-  setText(sub, !mic.available ? 'Sem microfone' : mic.muted ? 'Mudo' : 'Ligado');
+  setValue(value, mic.available && mic.muted ? '🔇' : '🎙️');
+  setText(sub, !mic.available ? t('Sem microfone') : mic.muted ? t('Mudo') : t('Ligado'));
 }
 
 function paintAllMic() {
@@ -82,7 +99,7 @@ async function toggleMic() {
   } catch (e) {
     if (micPending === 1) micNow = prev;
     paintAllMic();
-    showToast(`Erro no microfone: ${e.message}`, false);
+    showToast(t('Erro no microfone: {erro}', { erro: e.message }), false);
   } finally {
     micPending--;
   }
@@ -110,11 +127,11 @@ registerWidget({
 });
 
 function askCity(current) {
-  const modal = openModal('Clima', 'Cidade para a previsão.');
+  const modal = openModal(t('Clima'), t('Cidade para a previsão.'));
   const input = el('input', 'picker-search');
   input.type = 'text';
-  input.placeholder = 'Ex: São Paulo';
-  input.setAttribute('aria-label', 'Cidade');
+  input.placeholder = t('Ex: São Paulo');
+  input.setAttribute('aria-label', t('Cidade'));
   const saved = current || weatherCityPref() || localStorage.getItem(CITY_KEY) || '';
   input.value = cityName(saved);
   let chosen = saved.includes('@') ? saved : null;
@@ -147,10 +164,10 @@ function askCity(current) {
       list.hidden = !found.length;
     }, 300);
   };
-  const cancel = el('button', 'btn-ghost', 'CANCELAR');
+  const cancel = el('button', 'btn-ghost', t('CANCELAR'));
   cancel.type = 'button';
   cancel.onclick = () => modal.finish(null);
-  const ok = el('button', 'btn-solid', current ? 'SALVAR' : 'ADICIONAR');
+  const ok = el('button', 'btn-solid', current ? t('SALVAR') : t('ADICIONAR'));
   ok.type = 'button';
   const submit = () => {
     const city = chosen ?? input.value.trim();
@@ -175,31 +192,46 @@ function askCity(current) {
 const weatherPath = (city) => `/widgets/weather?city=${encodeURIComponent(city)}`;
 const weatherByCity = new Map();
 const weatherLoading = new Set();
+const weatherAt = new Map();
 
-function hourItem(h) {
+function hourItem(h, withRain = false) {
   const item = el('div', 'weather-hour');
   item.append(
     el('span', 'weather-hour-time', hourLabel(h.time)),
-    el('span', 'weather-hour-icon', weatherInfo(h.code, isDayAt(h.time)).emoji),
-    el('span', 'weather-hour-temp', `${Math.round(h.temp)}°`)
+    el('span', 'weather-hour-icon', weatherInfo(h.code, h.isDay ?? isDayAt(h.time)).emoji)
   );
+  const temp = tempText(h.temp);
+  if (temp) item.append(el('span', 'weather-hour-temp', temp));
+  const rain = withRain ? rainChanceText(h.rain) : null;
+  if (rain) item.append(el('span', 'weather-hour-rain', rain));
   return item;
-}
-
-function tomorrowText(next) {
-  return `Amanhã: ${Math.round(next.max)}° / ${Math.round(next.min)}° ${weatherInfo(next.code).emoji}`;
 }
 
 function paintWeatherTile(face, weather) {
   const { value, sub } = faceParts(face);
   setText(sub, cityName(face.dataset.city));
   const size = tileSize(face);
+  const feels = tileExtra(face, 'widget-sub tile-feels', Boolean(weather));
   const strip = tileExtra(face, 'weather-hours tile-hours', Boolean(weather) && size !== '1x1');
   const tomorrow = tileExtra(face, 'widget-sub tile-tomorrow', Boolean(weather) && size === '2x2');
-  if (!weather) return setText(value, 'Sem dados');
-  setText(value, `${Math.round(weather.current.temp)}° ${weatherInfo(weather.current.code, weather.current.isDay).emoji}`);
-  strip?.replaceChildren(...weather.hours.slice(0, size === '2x2' ? 6 : 4).map(hourItem));
-  if (tomorrow) setText(tomorrow, tomorrowText(weather.tomorrow));
+  if (!weather) return setValue(value, t('Sem dados'));
+  setValue(value, nowText(weather.current) || t('Sem dados'));
+  const feelsLine = feelsText(weather.current.feels);
+  feels.hidden = !feelsLine;
+  setText(feels, feelsLine ?? '');
+  strip?.replaceChildren(...weather.hours.slice(0, size === '2x2' ? 6 : 4).map((h) => hourItem(h)));
+  if (tomorrow) {
+    const days = shortDaysText(weather.today, weather.tomorrow);
+    tomorrow.hidden = !days;
+    setText(tomorrow, days);
+  }
+}
+
+export async function weatherNow(city) {
+  if (!city) return '';
+  if (Date.now() - (weatherAt.get(city) ?? 0) >= WEATHER_MS) await loadWeather(city);
+  const weather = weatherByCity.get(city);
+  return weather ? nowText(weather.current) : '';
 }
 
 function paintWeatherFaces(city) {
@@ -213,10 +245,11 @@ async function loadWeather(city) {
   weatherLoading.add(city);
   try {
     weatherByCity.set(city, await api(weatherPath(city)));
-  } catch {
-    weatherByCity.set(city, null);
+  } catch (e) {
+    weatherByCity.set(city, e.status === 404 ? undefined : null);
   } finally {
     weatherLoading.delete(city);
+    weatherAt.set(city, Date.now());
   }
   paintWeatherFaces(city);
 }
@@ -232,25 +265,52 @@ function isDayAt(time) {
 
 function openWeatherPanel(host, preset) {
   host.classList.add('widget-col');
-  const city = preset.widget?.options?.city ?? '';
+  let city = preset.widget?.options?.city ?? '';
   const current = el('div', 'widget-big');
+  const feels = el('div', 'widget-sub');
+  const conditions = el('div', 'widget-sub');
+  const clock = el('div', 'widget-sub');
   const strip = el('div', 'weather-hours');
+  const rain = el('div', 'widget-sub');
+  const today = el('div', 'widget-sub');
   const tomorrow = el('div', 'widget-sub');
-  host.append(current, strip, tomorrow);
+  host.append(current, feels, conditions, clock, strip, rain, today, tomorrow);
+
+  let utcOffset = null;
+  const tick = () => setText(clock, otherZoneText(utcOffset) ?? '');
+  const timer = setInterval(tick, 1000);
 
   const show = (weather) => {
+    utcOffset = weather?.utcOffset ?? null;
+    tick();
     if (!weather) {
-      current.textContent = 'Sem dados';
+      current.textContent = t('Sem dados');
+      feels.textContent = '';
+      conditions.textContent = '';
       strip.replaceChildren();
+      rain.textContent = '';
+      today.textContent = '';
       tomorrow.textContent = '';
       return;
     }
-    current.textContent = `${Math.round(weather.current.temp)}° ${weatherInfo(weather.current.code, weather.current.isDay).emoji}`;
-    strip.replaceChildren(...weather.hours.slice(0, WEATHER_HOURS).map(hourItem));
-    tomorrow.textContent = tomorrowText(weather.tomorrow);
+    current.textContent = nowText(weather.current);
+    feels.textContent = feelsText(weather.current.feels) ?? '';
+    conditions.textContent = joinParts(humidityText(weather.current.humidity), windText(weather.current.wind));
+    strip.replaceChildren(...weather.hours.slice(0, WEATHER_HOURS).map((h) => hourItem(h, true)));
+    rain.textContent = rainAlertText(weather.hours) ?? '';
+    today.textContent = todayText(weather.today) ?? '';
+    tomorrow.textContent = tomorrowText(weather.tomorrow) ?? '';
+  };
+  let asked = 0;
+  const load = () => {
+    const mine = ++asked;
+    const apply = (weather) => {
+      if (mine === asked) show(weather);
+    };
+    return api(weatherPath(city)).then(apply, () => apply(null));
   };
 
-  const change = el('button', 'btn-ghost small', 'TROCAR CIDADE');
+  const change = el('button', 'btn-ghost small', t('TROCAR CIDADE'));
   change.type = 'button';
   change.onclick = async () => {
     const next = await askCity(city);
@@ -259,19 +319,20 @@ function openWeatherPanel(host, preset) {
       const widget = { ...preset.widget, options: { ...preset.widget.options, city: next } };
       await api(`/presets/${preset.id}`, { method: 'PUT', body: JSON.stringify({ widget }) });
       preset.widget = widget;
+      city = next;
       localStorage.setItem(CITY_KEY, next);
       saveProfilePrefs({ weatherCity: next }).catch(() => {});
       refreshWidgetTiles();
-      host.replaceChildren();
-      openWeatherPanel(host, preset);
-      showToast(`Cidade trocada para ${cityName(next)}.`);
+      load();
+      showToast(t('Cidade trocada para {cidade}.', { cidade: cityName(next) }));
     } catch (e) {
-      showToast(`Erro trocando cidade: ${e.message}`, false);
+      showToast(t('Erro trocando cidade: {erro}', { erro: e.message }), false);
     }
   };
   host.append(change);
 
-  api(weatherPath(city)).then(show, () => show(null));
+  load();
+  return () => clearInterval(timer);
 }
 
 registerWidget({
@@ -279,7 +340,7 @@ registerWidget({
   label: 'Clima',
   icon: '🌤️',
   category: 'Dia a dia',
-  description: 'Temperatura e próximas horas',
+  description: 'Temperatura, sensação térmica e próximas horas',
   onAdd: async () => {
     const city = await askCity();
     return city === null ? null : { city };
@@ -291,6 +352,10 @@ registerWidget({
       return Promise.all([...cities].map(loadWeather));
     },
   },
+  tick: (face) => {
+    const city = face.dataset.city;
+    if (city && shouldRetryWeather(weatherByCity.get(city), weatherAt.get(city), Date.now())) loadWeather(city);
+  },
   renderTile: (face, _data, preset) => {
     const city = preset.widget?.options?.city ?? '';
     face.dataset.city = city;
@@ -301,13 +366,13 @@ registerWidget({
 });
 
 function wifiText(net) {
-  if (net.ssid == null) return 'Cabo';
+  if (net.ssid == null) return t('Cabo');
   return [net.ssid, net.signal != null && `${net.signal}%`].filter(Boolean).join(' · ');
 }
 
 function paintNetwork(face, net) {
   const { value, sub } = faceParts(face);
-  setText(value, `↓ ${formatBps(net.downBps)}`);
+  setValue(value, `↓ ${formatBps(net.downBps)}`);
   setText(sub, `↑ ${formatBps(net.upBps)}`);
   const wifi = tileExtra(face, 'widget-sub tile-wifi', tileSize(face) !== '1x1');
   if (wifi) setText(wifi, wifiText(net));
@@ -327,7 +392,7 @@ function openNetworkPanel(host) {
   };
   const refresh = () => {
     if (document.hidden) return;
-    api('/widgets/network').then(show, () => setText(wifi, 'Sem dados'));
+    api('/widgets/network').then(show, () => setText(wifi, t('Sem dados')));
   };
 
   refresh();
@@ -378,7 +443,7 @@ async function mediaAction(action) {
   try {
     await api(`/media/${action}`, { method: 'POST' });
   } catch (e) {
-    showToast(`Erro: ${e.message}`, false);
+    showToast(t('Erro: {erro}', { erro: e.message }), false);
   }
 }
 
@@ -389,7 +454,7 @@ async function seekTo(np, ratio) {
   try {
     await api('/media/seek', { method: 'POST', body: JSON.stringify({ position: Math.round(np.position) }) });
   } catch (e) {
-    showToast(`Erro pulando: ${e.message}`, false);
+    showToast(t('Erro pulando: {erro}', { erro: e.message }), false);
   }
 }
 
@@ -398,7 +463,7 @@ function progressBar(current) {
   const bar = el('span', 'music-progress');
   bar.append(el('span', 'music-progress-fill'));
   bar.setAttribute('role', 'slider');
-  bar.setAttribute('aria-label', 'Posição da música');
+  bar.setAttribute('aria-label', t('Posição da música'));
   box.append(el('span', 'music-position'), bar, el('span', 'music-duration'));
   swallow(bar);
   bar.addEventListener('click', (e) => {
@@ -428,7 +493,7 @@ function setPlayIcon(node, playing) {
 
 function tileControls(face) {
   const controls = el('span', 'music-controls');
-  for (const [action, glyph, label] of [['PREV', 'skip-back', 'Faixa anterior'], ['PLAY_PAUSE', 'play', 'Play/Pause'], ['NEXT', 'skip-forward', 'Próxima faixa']]) {
+  for (const [action, glyph, label] of [['PREV', 'skip-back', t('Faixa anterior')], ['PLAY_PAUSE', 'play', t('Play/Pause')], ['NEXT', 'skip-forward', t('Próxima faixa')]]) {
     const button = el('span', 'music-control');
     button.setAttribute('role', 'button');
     button.setAttribute('aria-label', label);
@@ -451,7 +516,7 @@ function paintMusic(face, np) {
   const [img, title] = face.children;
   face.np = np && !np.at ? stamp(np) : np;
   setCover(img, np);
-  setText(title, np?.title || 'Nada tocando');
+  setText(title, np?.title || t('Nada tocando'));
   const size = tileSize(face);
   const artist = tileExtra(face, 'widget-sub tile-artist', size !== '1x1');
   if (artist) setText(artist, np?.title ? (np.artist ?? '') : '');
@@ -492,30 +557,126 @@ function openMusicPanel(host) {
     };
     return b;
   };
-  const toggle = button('play', 'btn-solid icon-only', 'Play/Pause', 'PLAY_PAUSE');
+  const toggle = button('play', 'btn-solid icon-only', t('Play/Pause'), 'PLAY_PAUSE');
   const controls = el('div', 'widget-actions');
-  controls.append(button('skip-back', 'btn-ghost icon-only', 'Faixa anterior', 'PREV'), toggle, button('skip-forward', 'btn-ghost icon-only', 'Próxima faixa', 'NEXT'));
-  host.append(cover, title, artist, progress, controls);
+  controls.append(button('skip-back', 'btn-ghost icon-only', t('Faixa anterior'), 'PREV'), toggle, button('skip-forward', 'btn-ghost icon-only', t('Próxima faixa'), 'NEXT'));
+  const lyricsBtn = el('button', 'btn-ghost small', t('LETRA'));
+  lyricsBtn.type = 'button';
+  const lyricsBox = el('div', 'lyrics');
+  const lyricsStatus = el('div', 'widget-sub');
+  const lyricsList = el('div', 'lyrics-list');
+  lyricsBox.append(lyricsStatus, lyricsList);
+  host.append(cover, title, artist, progress, controls, lyricsBtn, lyricsBox);
+
+  let loadedKey = '';
+  let retryAt = 0;
+  let lines = [];
+  let active = -1;
+  let pausedUntil = 0;
+  const setLyricsStatus = (text) => {
+    setText(lyricsStatus, text);
+    lyricsStatus.hidden = !text;
+  };
+  const seekLyric = (time) => {
+    if (np?.duration > 0) seekTo(np, Math.min(1, time / np.duration));
+  };
+  const showLyrics = (found) => {
+    lines = found.synced ? parseLrc(found.synced) : [];
+    active = -1;
+    if (lines.length) {
+      lyricsList.replaceChildren(
+        ...lines.map((line) => {
+          const row = el('button', 'lyric-line', line.text);
+          row.type = 'button';
+          row.onclick = () => seekLyric(line.time);
+          return row;
+        })
+      );
+      return setLyricsStatus('');
+    }
+    if (found.plain) {
+      lyricsList.replaceChildren(el('p', 'lyric-plain', found.plain));
+      return setLyricsStatus('');
+    }
+    setLyricsStatus(t('Não achei a letra desta música.'));
+  };
+  const loadLyrics = () => {
+    const key = trackKey(np);
+    if (key === loadedKey && !(retryAt && Date.now() > retryAt)) return;
+    retryAt = 0;
+    loadedKey = key;
+    lines = [];
+    active = -1;
+    lyricsList.replaceChildren();
+    setLyricsStatus('');
+    if (!key || !lyricsOn()) return;
+    setLyricsStatus(t('Buscando a letra…'));
+    const query = new URLSearchParams({ title: np.title, artist: np.artist ?? '', duration: String(Math.round(np.duration ?? 0)) });
+    api(`/media/lyrics?${query}`).then(
+      (found) => loadedKey === key && showLyrics(found),
+      (e) => {
+        if (loadedKey !== key) return;
+        setLyricsStatus(e.message);
+        if (e.status !== 404) retryAt = Date.now() + LYRICS_RETRY_MS;
+      }
+    );
+  };
+  const followLyrics = () => {
+    const position = musicPosition(np);
+    if (!lines.length || position === null) return;
+    const index = activeIndex(lines, position);
+    if (index === active) return;
+    active = index;
+    [...lyricsList.children].forEach((row, i) => row.classList.toggle('lyric-active', i === index));
+    if (index < 0 || Date.now() < pausedUntil) return;
+    const row = lyricsList.children[index];
+    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    lyricsBox.scrollTo({ top: row.offsetTop - (lyricsBox.clientHeight - row.offsetHeight) / 2, behavior });
+  };
+  for (const type of ['wheel', 'touchmove']) {
+    lyricsBox.addEventListener(type, () => (pausedUntil = Date.now() + LYRICS_PAUSE_MS), { passive: true });
+  }
+  const paintLyricsToggle = () => {
+    const on = lyricsOn();
+    lyricsBtn.classList.toggle('active', on);
+    lyricsBtn.setAttribute('aria-pressed', String(on));
+    lyricsBox.hidden = !on;
+  };
+  lyricsBtn.onclick = async () => {
+    const next = !lyricsOn();
+    if (next && !localStorage.getItem(LYRICS_NOTICE_KEY)) {
+      if (!(await confirmDialog(lyricsNotice(), { okLabel: t('Mostrar letra') }))) return;
+      localStorage.setItem(LYRICS_NOTICE_KEY, '1');
+    }
+    localStorage.setItem(LYRICS_KEY, next ? '1' : '0');
+    loadedKey = '';
+    paintLyricsToggle();
+    loadLyrics();
+  };
+  paintLyricsToggle();
 
   const paint = (data) => {
     np = stamp(data);
     setCover(cover, np);
-    setText(title, np?.title || 'Nada tocando');
+    setText(title, np?.title || t('Nada tocando'));
     setText(artist, np?.title ? (np.artist ?? '') : '');
     setPlayIcon(toggle, np?.playing);
     paintProgress(progress, np);
+    loadLyrics();
   };
   const refresh = () => {
     if (document.hidden) return;
-    api('/media/now-playing').then(paint, () => setText(title, 'Sem dados'));
+    api('/media/now-playing').then(paint, () => setText(title, t('Sem dados')));
   };
 
   refresh();
   const timer = setInterval(refresh, NOW_PLAYING_MS);
   const tick = setInterval(() => paintProgress(progress, np), 1000);
+  const follow = setInterval(followLyrics, LYRICS_FOLLOW_MS);
   return () => {
     clearInterval(timer);
     clearInterval(tick);
+    clearInterval(follow);
   };
 }
 
@@ -535,9 +696,9 @@ let outputNow = null;
 function paintOutputFace(face, devices) {
   const { value, sub } = faceParts(face);
   const output = devices.render.find((d) => d.default);
-  if (!output) return setText(value, 'Sem saída');
-  setText(value, output.name.split(' (')[0]);
-  setText(sub, output.apo ? 'EQ ativo' : 'EQ inativo');
+  if (!output) return setValue(value, t('Sem saída'));
+  setValue(value, output.name.split(' (')[0]);
+  setText(sub, output.apo ? t('EQ ativo') : t('EQ inativo'));
 }
 
 function paintAllOutput() {
@@ -550,11 +711,11 @@ async function setDefaultOutput(id, name) {
     await api('/audio/devices/default', { method: 'POST', body: JSON.stringify({ id, flow: 'render' }) });
     outputNow = await api('/audio/devices');
   } catch (e) {
-    showToast(`Erro trocando saída: ${e.message}`, false);
+    showToast(t('Erro trocando saída: {erro}', { erro: e.message }), false);
     return false;
   }
   paintAllOutput();
-  showToast(`Saída: ${name}`);
+  showToast(t('Saída: {nome}', { nome: name }));
   return true;
 }
 
@@ -576,7 +737,7 @@ function openOutputPanel(host) {
       })
     );
   };
-  api('/audio/devices').then(paintChoices, () => showToast('Erro lendo saídas', false));
+  api('/audio/devices').then(paintChoices, () => showToast(t('Erro lendo saídas'), false));
 }
 
 registerWidget({

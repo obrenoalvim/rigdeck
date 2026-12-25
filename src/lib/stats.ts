@@ -78,6 +78,8 @@ const CLAUDE_OAUTH_CLIENT_ID = '9d1c250a-e61b-44d9-88ed-5944d1962f5e';
 const CLAUDE_OAUTH_USER_AGENT = 'claude-code/2.1';
 // Mesma janela de rate limit da API de usage que o claude-hud respeita.
 const USAGE_CACHE_TTL_MS = 5 * 60 * 1000;
+const USAGE_RETRY_MS = 60_000;
+let usageFailedAt = 0;
 
 interface OAuthCreds {
   accessToken: string;
@@ -159,11 +161,17 @@ function usageCachePath(claudeDir: string) {
   return path.join(claudeDir, 'cache', 'rigdeck-usage-cache.json');
 }
 
+export function isUsageCacheFresh(cache: { fetchedAt: number; result?: { claudeResetsAt?: string | null } }, now: number) {
+  const resetsAt = Date.parse(cache.result?.claudeResetsAt ?? '');
+  const renewed = cache.fetchedAt < resetsAt && resetsAt <= now;
+  return now - cache.fetchedAt < USAGE_CACHE_TTL_MS && !renewed;
+}
+
 async function readUsageCache(claudeDir: string) {
   try {
     const raw = await fs.promises.readFile(usageCachePath(claudeDir), 'utf8');
     const cache = JSON.parse(raw);
-    if (Date.now() - cache.fetchedAt < USAGE_CACHE_TTL_MS) return cache.result;
+    if (isUsageCacheFresh(cache, Date.now())) return cache.result;
   } catch {
     // sem cache ou corrompido -- busca de novo
   }
@@ -241,12 +249,14 @@ export async function getClaudeSessionStats() {
   const cached = await readUsageCache(claudeDir);
   if (cached) return cached;
 
-  const result = await fetchClaudeUsageViaOAuth(claudeDir);
+  const waiting = Date.now() - usageFailedAt < USAGE_RETRY_MS;
+  const result = waiting ? null : await fetchClaudeUsageViaOAuth(claudeDir);
   if (result) {
     await writeUsageCache(claudeDir, result);
     return result;
   }
 
+  if (!waiting) usageFailedAt = Date.now();
   return getClaudeSessionStatsFromSnapshot(claudeDir);
 }
 

@@ -1,13 +1,30 @@
+import { KeyedError } from './messages.js';
 export interface Forecast {
   city: string;
-  current: { temp: number; code: number; isDay: boolean };
-  hours: Array<{ time: string; temp: number; code: number }>;
-  tomorrow: { max: number; min: number; code: number };
+  utcOffset: number;
+  current: { temp: number | null; feels: number | null; code: number; isDay: boolean; humidity: number | null; wind: number | null };
+  today: { max: number | null; min: number | null };
+  hours: Array<{ time: string; temp: number | null; code: number; rain: number | null; isDay: boolean | null }>;
+  tomorrow: { max: number | null; min: number | null; code: number };
 }
 
 interface OpenMeteoForecast {
-  current: { temperature_2m: number; weather_code: number; is_day: number };
-  hourly: { time: string[]; temperature_2m: number[]; weather_code: number[] };
+  utc_offset_seconds: number;
+  current: {
+    temperature_2m: number;
+    apparent_temperature: number;
+    weather_code: number;
+    is_day: number;
+    relative_humidity_2m: number | null;
+    wind_speed_10m: number | null;
+  };
+  hourly: {
+    time: string[];
+    temperature_2m: number[];
+    weather_code: number[];
+    precipitation_probability?: Array<number | null>;
+    is_day?: Array<number | null>;
+  };
   daily: { temperature_2m_max: number[]; temperature_2m_min: number[]; weather_code: number[] };
 }
 
@@ -17,31 +34,55 @@ interface Geo {
   longitude: number;
 }
 
-const SAO_PAULO_OFFSET = '-03:00';
+interface CachedForecast {
+  at: number;
+  name: string;
+  json: OpenMeteoForecast;
+}
+
 const FORECAST_TTL_MS = 10 * 60 * 1000;
 const HOURS_SHOWN = 12;
+const CITIES_CACHED = 50;
 
 const geoCache = new Map<string, Geo>();
-const forecastCache = new Map<string, { at: number; forecast: Forecast }>();
+const forecastCache = new Map<string, CachedForecast>();
+
+const num = (v: number | null | undefined): number | null => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : null);
+
+function remember<T>(cache: Map<string, T>, key: string, value: T): void {
+  cache.delete(key);
+  cache.set(key, value);
+  if (cache.size <= CITIES_CACHED) return;
+  const oldest = cache.keys().next().value;
+  if (oldest !== undefined) cache.delete(oldest);
+}
 
 export function shapeForecast(json: OpenMeteoForecast, now: Date): Omit<Forecast, 'city'> {
-  const { time, temperature_2m, weather_code } = json.hourly;
-  const start = time.findIndex((t) => Date.parse(`${t}${SAO_PAULO_OFFSET}`) >= now.getTime());
-  const hours = time.slice(start, start + HOURS_SHOWN).map((t, i) => ({
+  const { time, temperature_2m, weather_code, precipitation_probability, is_day } = json.hourly;
+  const instantOf = (t: string) => Date.parse(`${t}Z`) - json.utc_offset_seconds * 1000;
+  const start = time.findIndex((t) => instantOf(t) >= now.getTime());
+  const hours = start < 0 ? [] : time.slice(start, start + HOURS_SHOWN).map((t, i) => ({
     time: `${t.slice(11, 13)}:00`,
-    temp: Math.round(temperature_2m[start + i]),
+    temp: num(temperature_2m[start + i]),
     code: weather_code[start + i],
+    rain: num(precipitation_probability?.[start + i]),
+    isDay: is_day?.[start + i] == null ? null : is_day[start + i] === 1,
   }));
   return {
+    utcOffset: json.utc_offset_seconds,
     current: {
-      temp: Math.round(json.current.temperature_2m),
+      temp: num(json.current.temperature_2m),
+      feels: num(json.current.apparent_temperature),
       code: json.current.weather_code,
       isDay: json.current.is_day === 1,
+      humidity: num(json.current.relative_humidity_2m),
+      wind: num(json.current.wind_speed_10m),
     },
+    today: { max: num(json.daily.temperature_2m_max[0]), min: num(json.daily.temperature_2m_min[0]) },
     hours,
     tomorrow: {
-      max: Math.round(json.daily.temperature_2m_max[1]),
-      min: Math.round(json.daily.temperature_2m_min[1]),
+      max: num(json.daily.temperature_2m_max[1]),
+      min: num(json.daily.temperature_2m_min[1]),
       code: json.daily.weather_code[1],
     },
   };
@@ -49,7 +90,7 @@ export function shapeForecast(json: OpenMeteoForecast, now: Date): Omit<Forecast
 
 async function fetchJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) throw new KeyedError('HTTP {codigo}', { codigo: res.status });
   return (await res.json()) as T;
 }
 
@@ -77,21 +118,21 @@ async function geocode(city: string): Promise<Geo> {
   const json = await fetchJson<{ results?: Geo[] }>(url);
   const geo = json.results?.[0];
   if (!geo) throw new Error('cidade nao encontrada');
-  geoCache.set(key, geo);
+  remember(geoCache, key, geo);
   return geo;
 }
 
 export async function getWeather(city: string): Promise<Forecast> {
   const key = city.toLowerCase();
   const cached = forecastCache.get(key);
-  if (cached && Date.now() - cached.at < FORECAST_TTL_MS) return cached.forecast;
+  if (cached && Date.now() - cached.at < FORECAST_TTL_MS) return { city: cached.name, ...shapeForecast(cached.json, new Date()) };
   const geo = await geocode(city);
   const url =
     `https://api.open-meteo.com/v1/forecast?latitude=${geo.latitude}&longitude=${geo.longitude}` +
-    '&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code' +
-    '&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=America%2FSao_Paulo&forecast_days=2';
+    '&current=temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,wind_speed_10m' +
+    '&hourly=temperature_2m,weather_code,precipitation_probability,is_day' +
+    '&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=auto&forecast_days=2';
   const json = await fetchJson<OpenMeteoForecast>(url);
-  const forecast: Forecast = { city: geo.name, ...shapeForecast(json, new Date()) };
-  forecastCache.set(key, { at: Date.now(), forecast });
-  return forecast;
+  remember(forecastCache, key, { at: Date.now(), name: geo.name, json });
+  return { city: geo.name, ...shapeForecast(json, new Date()) };
 }

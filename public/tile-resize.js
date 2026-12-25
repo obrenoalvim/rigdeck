@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 const SIZES = [
   ['1x1', 'Pequeno'],
   ['2x1', 'Largo'],
@@ -23,7 +25,7 @@ export function addResizeHandle(tile) {
   tile.append(handle);
 }
 
-export function enableTileResize(grid, { metrics, onResize }) {
+export function enableTileResize(grid, { metrics, onResize, blocked }) {
   let drag = null;
   let mode = null;
 
@@ -105,7 +107,7 @@ export function enableTileResize(grid, { metrics, onResize }) {
     'pointerdown',
     (e) => {
       const handle = e.target.closest('.resize-handle');
-      if (!handle || e.button !== 0 || drag) return;
+      if (!handle || e.button !== 0 || drag || blocked()) return;
       start(e, handle.closest('.tile'));
     },
     { capture: true }
@@ -125,7 +127,7 @@ export function enableTileResize(grid, { metrics, onResize }) {
     const bar = document.createElement('div');
     bar.className = 'resize-bar';
     bar.setAttribute('role', 'toolbar');
-    bar.setAttribute('aria-label', 'Tamanho do widget');
+    bar.setAttribute('aria-label', t('Tamanho do widget'));
     const current = tile.dataset.size || '1x1';
     const maxRows = metrics().maxRows;
     for (const [value, label] of SIZES) {
@@ -133,7 +135,7 @@ export function enableTileResize(grid, { metrics, onResize }) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'btn-ghost small' + (value === current ? ' active' : '');
-      b.textContent = label;
+      b.textContent = t(label);
       b.setAttribute('aria-pressed', String(value === current));
       b.onclick = () => {
         exitMode();
@@ -144,7 +146,7 @@ export function enableTileResize(grid, { metrics, onResize }) {
     const done = document.createElement('button');
     done.type = 'button';
     done.className = 'btn-solid small';
-    done.textContent = 'OK';
+    done.textContent = t('OK');
     done.onclick = exitMode;
     bar.append(done);
     document.body.append(bar);

@@ -1,6 +1,8 @@
 [Console]::InputEncoding = New-Object System.Text.UTF8Encoding $false
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
 . "$PSScriptRoot\audio-lib.ps1"
+Add-Type -Namespace Win -Name WorkerDpi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr value);'
+[Win.WorkerDpi]::SetProcessDpiAwarenessContext([IntPtr]-4) | Out-Null
 
 while ($null -ne ($line = [Console]::In.ReadLine())) {
     $req = $null

@@ -1,5 +1,8 @@
 import { openModal } from '../picker.js';
 import { colorFor } from '../grid.js';
+import { searchWidgets } from '../search-core.js';
+import { t } from '../i18n.js';
+import { confirmDialog } from '../confirm.js';
 
 const grid = document.getElementById('grid');
 const panel = document.getElementById('widget-panel');
@@ -54,9 +57,16 @@ async function fetchType(type) {
   }
 }
 
+const deckTicks = [];
+
+export function onDeckTick(fn) {
+  deckTicks.push(fn);
+}
+
 function schedule() {
   if (document.hidden) return;
   const now = Date.now();
+  for (const fn of deckTicks) fn();
   for (const type of typesOnScreen()) {
     const def = WIDGETS.get(type);
     if (!def) continue;
@@ -85,11 +95,12 @@ export function buildWidgetTile(preset, i) {
   const face = document.createElement('div');
   face.className = 'widget-face';
   if (def) presetOf.set(face, preset);
-  else face.textContent = 'Widget indisponível';
+  else face.textContent = t('Widget indisponível');
 
   btn.append(idx, face);
   if (def?.holdHint) btn.title = def.holdHint;
   if (def?.onHold) {
+    btn.dataset.hold = '1';
     let timer = null;
     let origin = null;
     let swallow = null;
@@ -160,62 +171,117 @@ export function openWidgetPanel(preset) {
   const def = WIDGETS.get(preset.widget?.type);
   if (!def) return;
   closeWidgetPanel();
-  panelTitle.textContent = preset.name;
+  panelTitle.textContent = preset.name === def.label ? t(def.label) : preset.name;
   panelBody.replaceChildren();
   panel.classList.add('open');
   const cleanup = def.openPanel?.(panelBody, preset);
   closePanelBody = typeof cleanup === 'function' ? cleanup : null;
 }
 
-document.getElementById('widget-panel-close').onclick = closeWidgetPanel;
+function requestClose() {
+  if (panelBody.dataset.busy !== '1') return closeWidgetPanel();
+  confirmDialog(t('Ainda tem envio em andamento para o PC. Fechar agora cancela.'), { okLabel: t('Fechar mesmo assim'), danger: true }).then((ok) => {
+    if (ok) closeWidgetPanel();
+  });
+}
+
+document.getElementById('widget-panel-close').onclick = requestClose;
 panel.addEventListener('click', (e) => {
-  if (e.target === panel) closeWidgetPanel();
+  if (e.target === panel) requestClose();
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeWidgetPanel();
+  if (e.key === 'Escape') requestClose();
 });
 
 export function openWidgetGallery(onPick) {
-  const modal = openModal('Adicionar widget', 'Escolha o que quer ver no deck.');
+  const modal = openModal(t('Adicionar widget'), t('Escolha o que quer ver no deck.'));
   modal.body.classList.add('widget-gallery');
+  const all = [...WIDGETS.values()];
+  let shown = all;
 
-  for (const category of CATEGORIES) {
-    const defs = [...WIDGETS.values()].filter((def) => def.category === category);
-    if (!defs.length) continue;
-    const heading = document.createElement('h4');
-    heading.textContent = category;
-    modal.body.append(heading);
+  const wrap = document.createElement('div');
+  wrap.className = 'widget-gallery-search';
+  const search = document.createElement('input');
+  search.type = 'search';
+  search.className = 'picker-search';
+  search.placeholder = t('Buscar widget');
+  search.autocomplete = 'off';
+  search.setAttribute('aria-label', t('Buscar widget'));
+  search.dataset.escClears = '';
+  const count = document.createElement('div');
+  count.className = 'widget-gallery-count';
+  count.setAttribute('aria-live', 'polite');
+  wrap.append(search, count);
+  modal.body.before(wrap);
 
-    for (const def of defs) {
-      const item = document.createElement('button');
-      item.type = 'button';
-      item.className = 'picker-row widget-gallery-item';
-      const icon = document.createElement('span');
-      icon.className = 'widget-gallery-icon';
-      icon.textContent = def.icon;
-      const text = document.createElement('span');
-      text.className = 'widget-gallery-text';
-      const label = document.createElement('strong');
-      label.textContent = def.label;
-      const desc = document.createElement('span');
-      desc.className = 'widget-gallery-desc';
-      desc.textContent = def.description;
-      text.append(label, desc);
-      item.append(icon, text);
-      item.onclick = async () => {
-        const options = def.onAdd ? await def.onAdd() : {};
-        if (options === null) return;
-        modal.finish(null);
-        onPick({ name: def.label, kind: 'widget', widget: { type: def.type, options } });
-      };
-      modal.body.append(item);
+  const pick = async (def) => {
+    const options = def.onAdd ? await def.onAdd() : {};
+    if (options === null) return;
+    modal.finish(null);
+    onPick({ name: t(def.label), kind: 'widget', widget: { type: def.type, options } });
+  };
+
+  const itemFor = (def) => {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'picker-row widget-gallery-item';
+    const icon = document.createElement('span');
+    icon.className = 'widget-gallery-icon';
+    icon.textContent = def.icon;
+    const text = document.createElement('span');
+    text.className = 'widget-gallery-text';
+    const label = document.createElement('strong');
+    label.textContent = t(def.label);
+    const desc = document.createElement('span');
+    desc.className = 'widget-gallery-desc';
+    desc.textContent = t(def.description);
+    text.append(label, desc);
+    item.append(icon, text);
+    item.onclick = () => pick(def);
+    return item;
+  };
+
+  const paint = () => {
+    shown = searchWidgets(all, search.value);
+    count.textContent = shown.length === 1 ? t('1 widget') : t('{total} widgets', { total: shown.length });
+    const rows = [];
+    for (const category of CATEGORIES) {
+      const defs = shown.filter((def) => def.category === category);
+      if (!defs.length) continue;
+      const heading = document.createElement('h4');
+      heading.textContent = t(category);
+      rows.push(heading, ...defs.map(itemFor));
     }
-  }
+    if (!shown.length) {
+      const empty = document.createElement('p');
+      empty.className = 'search-empty';
+      empty.textContent = t('Nenhum widget com esse nome.');
+      rows.push(empty);
+    }
+    modal.body.replaceChildren(...rows);
+  };
+
+  search.oninput = paint;
+  search.onkeydown = (e) => {
+    if (e.key === 'Escape' && search.value) {
+      e.preventDefault();
+      search.value = '';
+      paint();
+    } else if (e.key === 'Enter' && shown.length === 1) {
+      e.preventDefault();
+      pick(shown[0]);
+    }
+  };
 
   const cancel = document.createElement('button');
   cancel.className = 'btn-ghost';
-  cancel.textContent = 'CANCELAR';
+  cancel.textContent = t('CANCELAR');
   cancel.onclick = () => modal.finish(null);
   modal.footer.append(cancel);
-  modal.body.querySelector('.widget-gallery-item')?.focus();
+
+  paint();
+  const box = modal.body.parentElement;
+  box.style.height = `${box.offsetHeight}px`;
+  if (matchMedia('(pointer: coarse)').matches) modal.body.querySelector('.widget-gallery-item')?.focus();
+  else search.focus();
 }

@@ -112,6 +112,7 @@ $map = @{
     'F5' = '{F5}'; 'F6' = '{F6}'; 'F7' = '{F7}'; 'F8' = '{F8}'
     'F9' = '{F9}'; 'F10' = '{F10}'; 'F11' = '{F11}'; 'F12' = '{F12}'
     'ESC' = '{ESC}'; 'ESCAPE' = '{ESC}'
+    'LEFT' = '{LEFT}'; 'RIGHT' = '{RIGHT}'
     'ENTER' = '{ENTER}'; 'TAB' = '{TAB}'; 'SPACE' = ' '
     'ALT+ENTER' = '%{ENTER}'; 'ALT+TAB' = '%{TAB}'
 }

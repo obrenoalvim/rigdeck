@@ -6,3 +6,10 @@ export function shiftedOrder(ids, id, delta) {
   [next[from], next[to]] = [next[to], next[from]];
   return next;
 }
+
+export function keepOrder(saved, current) {
+  const present = new Set(current);
+  const kept = saved.filter((id) => present.has(id));
+  const known = new Set(kept);
+  return [...kept, ...current.filter((id) => !known.has(id))];
+}

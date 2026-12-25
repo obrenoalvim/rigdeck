@@ -5,10 +5,15 @@ sounds.json
 eq-presets.json
 eq-rules.json
 cs2-token.txt
+aparelhos.json
+dismissed-notifications.json
 *.bak
 icon-cache/
 server.log
+server.old.log
 *.log
 .env
 tabnews-post.md
 presets.*.json
+backups/
+antes-de-importar-*/

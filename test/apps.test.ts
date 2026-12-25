@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { groupApps, canKill, type WindowRow } from '../src/lib/apps.js';
+import { groupApps, canKill, pickFocusWindow, focusWindow, type OpenApp, type WindowRow } from '../src/lib/apps.js';
 
 const row = (overrides: Partial<WindowRow>): WindowRow => ({
   hwnd: 1,
@@ -50,4 +50,26 @@ test('canKill bloqueia explorer e selfPid, libera Spotify', () => {
   assert.strictEqual(canKill(app('explorer', 10), 1), false);
   assert.strictEqual(canKill(app('Spotify', 1), 1), false);
   assert.strictEqual(canKill(app('Spotify', 10), 1), true);
+});
+
+const notas: OpenApp = { pid: 1, processName: 'notepad', displayName: 'Bloco de notas', exePath: null, titles: ['A', 'B'], hwnds: [10, 20] };
+
+test('pickFocusWindow usa a primeira janela sem hwnd e recusa hwnd de outro app', () => {
+  assert.strictEqual(pickFocusWindow(notas), 10);
+  assert.strictEqual(pickFocusWindow(notas, 20), 20);
+  assert.strictEqual(pickFocusWindow(notas, 99), null);
+});
+
+test('focusWindow devolve o ok que o script informou', async () => {
+  const chamadas: [string, Record<string, number>][] = [];
+  const run = async (script: string, args: Record<string, number>) => {
+    chamadas.push([script, args]);
+    return JSON.stringify({ ok: chamadas.length === 2 });
+  };
+  assert.strictEqual(await focusWindow(10, run), false);
+  assert.strictEqual(await focusWindow(20, run), true);
+  assert.deepStrictEqual(chamadas, [
+    ['focus-window.ps1', { Hwnd: 10 }],
+    ['focus-window.ps1', { Hwnd: 20 }],
+  ]);
 });

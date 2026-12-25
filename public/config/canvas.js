@@ -2,6 +2,8 @@ import { iconSrcFor } from '../picker.js';
 import { icon as glyph } from '../icon.js';
 import { slotCost } from '../tile-pages.js';
 import { ACTIONS } from './catalog.js';
+import { folderPath, isTab, tabIdOf, tabLabel, tabsOf } from '../tabs-core.js';
+import { t } from '../i18n.js';
 
 const WIDGET_GLYPHS = new Map(ACTIONS.filter((a) => a.id.startsWith('widget-')).map((a) => [a.id.slice(7), a.glyph]));
 
@@ -26,7 +28,7 @@ export function buildKeyFace(preset) {
 
   const icon = document.createElement('span');
   icon.className = 'pe-key-icon';
-  const monogram = String(preset.name || '').charAt(0) ? String(preset.name).charAt(0).toUpperCase() : '?';
+  const monogram = [...String(preset.name || '')][0]?.toUpperCase() ?? '?';
   if (preset.iconImage) {
     const img = document.createElement('img');
     img.alt = '';
@@ -103,7 +105,7 @@ function setupKeyButton(btn, onDropAction, onMove) {
   });
 }
 
-function keyButton(item, { selectedId, onSelect, onOpenFolder, onDropAction, onMove }) {
+function keyButton(item, { selectedId, marked, selecting, onSelect, onOpenFolder, onDropAction, onMove }) {
   const face = buildKeyFace(item);
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -114,7 +116,9 @@ function keyButton(item, { selectedId, onSelect, onOpenFolder, onDropAction, onM
   if (item.size) btn.dataset.size = item.size;
   btn.setAttribute('aria-label', item.name);
   if (item.id === selectedId) btn.classList.add('selected');
-  btn.onclick = () => onSelect(item.id);
+  if (marked.has(item.id)) btn.classList.add('marked');
+  if (selecting || marked.size) btn.setAttribute('aria-pressed', String(marked.has(item.id)));
+  btn.onclick = (e) => onSelect(item.id, e);
   if (item.kind === 'folder') btn.ondblclick = () => onOpenFolder(item.id);
   btn.draggable = true;
   btn.ondragstart = (e) => {
@@ -124,17 +128,18 @@ function keyButton(item, { selectedId, onSelect, onOpenFolder, onDropAction, onM
   return btn;
 }
 
-export function renderKeys(root, { presets, folderId, selectedId, onSelect, onOpenFolder, onEmpty, onDropAction, onMove }) {
+export function renderKeys(root, { presets, folderId, selectedId, marked = new Set(), selecting = false, compact, onSelect, onOpenFolder, onEmpty, onDropAction, onMove }) {
   const items = presets.filter((p) => (p.parentId || null) === folderId);
+  const perRow = compact ? getComputedStyle(root).gridTemplateColumns.split(' ').length : KEYS_PER_PAGE;
   root.replaceChildren();
-  for (const item of items) root.append(keyButton(item, { selectedId, onSelect, onOpenFolder, onDropAction, onMove }));
+  for (const item of items) root.append(keyButton(item, { selectedId, marked, selecting, onSelect, onOpenFolder, onDropAction, onMove }));
   let count = items.reduce((used, item) => used + slotCost(item.size, true), 0);
-  const total = Math.ceil((count + 1) / KEYS_PER_PAGE) * KEYS_PER_PAGE;
+  const total = Math.ceil((count + 1) / perRow) * perRow;
   while (count < total) {
     const empty = document.createElement('button');
     empty.type = 'button';
     empty.className = 'pe-key empty';
-    empty.setAttribute('aria-label', 'Tecla vazia, adicionar ação');
+    empty.setAttribute('aria-label', t('Tecla vazia, adicionar ação'));
     empty.textContent = '+';
     empty.onclick = onEmpty;
     setupKeyButton(empty, onDropAction, onMove);
@@ -143,33 +148,27 @@ export function renderKeys(root, { presets, folderId, selectedId, onSelect, onOp
   }
 }
 
-export function renderCrumbs(nav, presets, folderId, onOpen) {
+export function renderCrumbs(nav, presets, folderId, { onOpen, onNewTab, selecting, onToggleSelect }) {
   nav.replaceChildren();
-  const byId = new Map();
-  for (const p of presets) byId.set(p.id, p);
-  const home = document.createElement('button');
-  home.type = 'button';
-  home.className = 'btn-ghost small';
-  home.textContent = 'Início';
-  home.onclick = () => onOpen(null);
-  nav.append(home);
-  if (folderId) {
-    const path = [];
-    let cur = byId.get(folderId);
-    while (cur) {
-      path.push(cur);
-      cur = cur.parentId ? byId.get(cur.parentId) : null;
-    }
-    path.reverse();
-    for (const f of path) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'btn-ghost small';
-      b.textContent = f.name;
-      b.onclick = () => onOpen(f.id);
-      nav.append(b);
-    }
+  const add = (label, onClick) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn-ghost small';
+    b.textContent = label;
+    b.onclick = onClick;
+    nav.append(b);
+    return b;
+  };
+  const folders = folderPath(presets, folderId).filter((f) => !isTab(f));
+  const activeTab = tabIdOf(presets, folderId);
+  for (const tab of [{ id: null, name: t('Início') }, ...tabsOf(presets)]) {
+    let last = add(tabLabel(tab), () => onOpen(tab.id));
+    if (tab.id !== activeTab) continue;
+    for (const f of folders) last = add(`› ${f.name}`, () => onOpen(f.id));
+    last.classList.add('active');
+    last.setAttribute('aria-current', 'page');
   }
-  nav.lastElementChild.classList.add('active');
-  nav.lastElementChild.setAttribute('aria-current', 'page');
+  const pick = add(t('Selecionar vários'), onToggleSelect);
+  pick.setAttribute('aria-pressed', String(selecting));
+  add(t('+ Nova aba'), onNewTab);
 }

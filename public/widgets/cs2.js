@@ -1,12 +1,9 @@
 import { registerWidget } from './registry.js';
 import { api } from '../api.js';
-import { showToast } from '../toast.js';
+import { t } from '../i18n.js';
+import { BARE_S, FUSE_S, KIT_S, readBombStatus, signedSlack } from './cs2-core.js';
 
-const BOMB_MS = 40000;
-const DEFUSE_KIT_MS = 10000;
-const RUN_MS = 5000;
 const PANEL_MS = 250;
-const STAT_CELLS = ['Vida', 'Colete', 'Dinheiro', 'Abates'];
 
 let latest = null;
 let offset = 0;
@@ -27,95 +24,78 @@ function faceParts(face) {
   return { value: face.children[0], sub: face.children[1] };
 }
 
-function bombRemaining() {
-  if (!latest?.connected || latest.bomb !== 'planted' || latest.bombPlantedAt == null) return null;
-  return Math.max(0, BOMB_MS - (Date.now() + offset - latest.bombPlantedAt));
+function bombStatus() {
+  return latest?.connected && latest.bomb ? readBombStatus(latest.bomb, Date.now() + offset) : null;
 }
 
-function formatBomb(ms) {
-  const tenths = Math.floor(ms / 100);
-  return `${String(Math.floor(tenths / 10)).padStart(2, '0')},${tenths % 10}`;
-}
-
-function bombSub(ms) {
-  if (ms <= RUN_MS) return 'Corre!';
-  if (ms <= DEFUSE_KIT_MS) return 'Dá pra defusar com kit';
-  return 'Bomba plantada';
+function idleText() {
+  if (latest && !latest.installed) return t('CS2 não encontrado na Steam');
+  return latest?.connected ? t('Esperando a partida') : t('Abra o CS2');
 }
 
 function paintTile(face) {
   const { value, sub } = faceParts(face);
-  if (!latest?.connected) {
+  const bomb = bombStatus();
+  face.dataset.cs2 = bomb?.tier ?? '';
+  if (bomb) {
+    setText(value, `💣 ${Math.ceil(bomb.left)}`);
+    setText(sub, `${bomb.label} · ${bomb.detail}`);
+  } else if (latest?.connected && latest.map) {
+    setText(value, `${latest.scoreCT ?? 0} × ${latest.scoreT ?? 0}`);
+    setText(sub, latest.health === null ? latest.map : `$${latest.money ?? 0} · ❤ ${latest.health}`);
+  } else {
     setText(value, '💣');
-    setText(sub, 'Abra o CS2');
-    value.classList.remove('danger');
-    return;
-  }
-  const remaining = bombRemaining();
-  if (remaining !== null) {
-    setText(value, `💣 ${formatBomb(remaining)}`);
-    setText(sub, bombSub(remaining));
-    value.classList.toggle('danger', remaining < DEFUSE_KIT_MS);
-    return;
-  }
-  setText(value, `${latest.scoreCT ?? 0} × ${latest.scoreT ?? 0}`);
-  setText(sub, `$${latest.money ?? 0} · ❤ ${latest.health ?? 0}`);
-  value.classList.remove('danger');
-}
-
-async function installCs2() {
-  try {
-    await api('/cs2/install', { method: 'POST' });
-    showToast('Integração instalada. Reinicie o CS2 se ele estiver aberto.');
-  } catch (e) {
-    showToast(`Erro instalando: ${e.message}`, false);
+    setText(sub, idleText());
   }
 }
 
 function openCs2Panel(host) {
-  const setup = el('div', 'cs2-setup');
-  setup.append(
-    el('p', 'cs2-info', 'Para o RigDeck ler o jogo, instale a integração oficial do CS2 (um arquivo de configuração da Valve).')
-  );
-  const installBtn = el('button', 'btn-solid', 'INSTALAR INTEGRAÇÃO');
-  installBtn.type = 'button';
-  installBtn.onclick = installCs2;
-  setup.append(installBtn);
-
   const live = el('div', 'cs2-live');
   const big = el('div', 'widget-big');
-  const sub = el('div', 'widget-sub');
+  const meter = el('div', 'cs2-meter');
+  const fill = el('span');
+  meter.append(fill);
+  const headline = el('div', 'cs2-headline');
+  const options = el('div', 'cs2-options');
+  const slack = [[t('Com kit'), KIT_S], [t('Sem kit'), BARE_S]].map(([label, needed]) => {
+    const row = el('div', 'cs2-option');
+    const value = el('strong');
+    row.append(el('span', '', t('{opcao} ({segundos}s)', { opcao: label, segundos: needed })), value);
+    options.append(row);
+    return { needed, value };
+  });
+  const match = el('div', 'widget-sub');
   const grid = el('div', 'cs2-grid');
-  const cellValues = STAT_CELLS.map((label) => {
+  const cellValues = [t('Vida'), t('Colete'), t('Dinheiro'), t('Abates')].map((label) => {
     const cell = el('div', 'cs2-cell');
     const value = el('span', 'cs2-cell-value');
     cell.append(el('span', 'cs2-cell-label', label), value);
     grid.append(cell);
     return value;
   });
-  live.append(big, sub, grid);
-  host.append(setup, live);
+  live.append(big, meter, headline, options, match, grid);
+  host.append(live);
 
   const show = () => {
     if (!latest) return;
-    setup.hidden = latest.installed;
-    live.hidden = !latest.installed;
-    if (!latest.installed) return;
-
-    const remaining = bombRemaining();
-    if (remaining !== null) {
-      setText(big, formatBomb(remaining));
-      setText(sub, bombSub(remaining));
-    } else if (latest.connected) {
-      setText(big, `${latest.scoreCT ?? 0} × ${latest.scoreT ?? 0}`);
-      setText(sub, latest.map ?? 'Sem mapa');
-    } else {
-      setText(big, '-');
-      setText(sub, 'Abra o CS2');
-    }
-    big.classList.toggle('danger', remaining !== null && remaining < DEFUSE_KIT_MS);
-
+    const bomb = bombStatus();
     const st = latest.connected ? latest : {};
+    live.dataset.cs2 = bomb?.tier ?? '';
+    meter.hidden = !bomb;
+    options.hidden = !bomb || latest.bomb.defuseAt !== null;
+    if (bomb) {
+      setText(big, `${Math.ceil(bomb.left)} s`);
+      fill.style.width = `${Math.min(100, (bomb.left / FUSE_S) * 100)}%`;
+      setText(headline, bomb.headline);
+      for (const { needed, value } of slack) {
+        setText(value, signedSlack(bomb.left - needed));
+        value.classList.toggle('late', bomb.left < needed);
+      }
+    } else {
+      setText(big, st.map ? `${st.scoreCT ?? 0} × ${st.scoreT ?? 0}` : '💣');
+      setText(headline, st.map ? t('Sem bomba plantada') : idleText());
+    }
+    setText(match, st.map ? t('{mapa} · round {rodada} · CT {ct} x {tr} T', { mapa: st.map, rodada: st.round ?? 0, ct: st.scoreCT ?? 0, tr: st.scoreT ?? 0 }) : '');
     const stats = [st.health ?? '-', st.armor ?? '-', st.money != null ? `$${st.money}` : '-', st.roundKills ?? '-'];
     cellValues.forEach((node, i) => setText(node, String(stats[i])));
   };
@@ -132,9 +112,9 @@ registerWidget({
   label: 'CS2',
   icon: '💣',
   category: 'Jogos',
-  description: 'Bomba, vida e dinheiro ao vivo',
+  description: 'Bomba, defuse, vida e dinheiro ao vivo',
   poll: {
-    ms: 1000,
+    ms: 500,
     fetch: async () => {
       const data = await api('/widgets/cs2');
       offset = data.now - Date.now();

@@ -14,6 +14,7 @@ function matchesTrigger(triggerList, processName, path) {
 
 export async function pollActiveWindow() {
   if (state.currentFsPath) return;
+  if (!state.autoSwitched && !state.presets.some((p) => p.kind === 'folder' && p.triggerProcess)) return;
 
   let processName = null;
   let path = null;
@@ -37,12 +38,13 @@ export async function pollActiveWindow() {
 
   if (match) {
     if (state.currentFolderId !== match.id) {
+      if (!state.autoSwitched) state.beforeAutoSwitch = state.currentFolderId;
       state.currentFolderId = match.id;
       state.autoSwitched = true;
       renderGrid();
     }
   } else if (state.autoSwitched) {
-    state.currentFolderId = null;
+    state.currentFolderId = state.beforeAutoSwitch;
     state.autoSwitched = false;
     renderGrid();
   }

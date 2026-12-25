@@ -1,6 +1,7 @@
 import { api } from '../api.js';
 import { openModal } from '../picker.js';
 import { showToast } from '../toast.js';
+import { t } from '../i18n.js';
 import { registerWidget, refreshWidgetTiles } from './registry.js';
 import { clockText, zoneName } from './clock-core.js';
 
@@ -10,10 +11,10 @@ const setText = (node, text) => {
 };
 
 function askZone(current = '') {
-  const modal = openModal('Data e hora', 'Escolha o fuso horário.');
+  const modal = openModal(t('Data e hora'), t('Escolha o fuso horário.'));
   const input = el('input', 'picker-search');
-  input.placeholder = 'Ex: Lisbon, Tokyo, New York';
-  input.setAttribute('aria-label', 'Buscar fuso');
+  input.placeholder = t('Ex: Lisbon, Tokyo, New York');
+  input.setAttribute('aria-label', t('Buscar fuso'));
   const list = el('div', 'zone-list');
   const zones = ['', ...(Intl.supportedValuesOf?.('timeZone') ?? ['America/Sao_Paulo', 'UTC'])];
   const paint = () => {
@@ -22,7 +23,7 @@ function askZone(current = '') {
       ...zones
         .filter((z) => !q || z.toLowerCase().includes(q))
         .map((z) => {
-          const label = z ? `${zoneName(z)} (${z}) · ${clockText(new Date(), z).time}` : 'Hora local do aparelho';
+          const label = z ? `${zoneName(z)} (${z}) · ${clockText(new Date(), z).time}` : t('Hora local do aparelho');
           const row = el('button', 'picker-row' + (z === current ? ' active' : ''), label);
           row.type = 'button';
           row.onclick = () => modal.finish(z);
@@ -33,7 +34,7 @@ function askZone(current = '') {
   input.oninput = paint;
   paint();
   modal.body.append(input, list);
-  const cancel = el('button', 'btn-ghost', 'CANCELAR');
+  const cancel = el('button', 'btn-ghost', t('CANCELAR'));
   cancel.type = 'button';
   cancel.onclick = () => modal.finish(null);
   modal.footer.append(cancel);
@@ -57,7 +58,7 @@ function openClockPanel(host, preset) {
   const time = el('div', 'widget-big');
   const date = el('div', 'widget-sub');
   const place = el('div', 'widget-sub');
-  const change = el('button', 'btn-ghost', 'TROCAR FUSO');
+  const change = el('button', 'btn-ghost', t('TROCAR FUSO'));
   change.type = 'button';
   host.append(time, date, place, change);
   const tick = () => {
@@ -77,7 +78,7 @@ function openClockPanel(host, preset) {
       refreshWidgetTiles();
       tick();
     } catch (e) {
-      showToast(`Erro trocando fuso: ${e.message}`, false);
+      showToast(t('Erro trocando fuso: {erro}', { erro: e.message }), false);
     }
   };
   tick();

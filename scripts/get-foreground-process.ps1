@@ -1,4 +1,5 @@
-Add-Type @"
+if (-not ('Win32FgWindow' -as [type])) {
+    Add-Type @"
 using System;
 using System.Runtime.InteropServices;
 public class Win32FgWindow {
@@ -6,6 +7,7 @@ public class Win32FgWindow {
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 }
 "@
+}
 
 try {
     $hwnd = [Win32FgWindow]::GetForegroundWindow()

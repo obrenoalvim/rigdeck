@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { dateLocale, t } from './i18n.js';
 import { state, STAT_KEYS, saveVisibleStats } from './state.js';
 
 const statusEl = document.getElementById('status');
@@ -15,12 +16,12 @@ export async function pingStatus() {
   try {
     await api('/version');
     statusEl.className = 'status online';
-    statusText.textContent = 'online';
-    statusEl.title = 'Servidor online';
+    statusText.textContent = t('online');
+    statusEl.title = t('Servidor online');
   } catch {
     statusEl.className = 'status offline';
-    statusText.textContent = 'offline';
-    statusEl.title = 'Servidor offline';
+    statusText.textContent = t('offline');
+    statusEl.title = t('Servidor offline');
   }
 }
 
@@ -56,14 +57,14 @@ function statMini({ label, short = label, pct, value, shortValue = value, extraC
 
 function claude5hLabel(claude) {
   const { claudePercent: pct, claudeResetsAt: resetsAt } = claude;
-  if (!pct || !resetsAt) return 'CLAUDE 5H';
-  const time = new Date(resetsAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  return `CLAUDE 5H (${time})`;
+  if (!pct || !resetsAt) return t('CLAUDE 5H');
+  const time = new Date(resetsAt).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' });
+  return t('CLAUDE 5H ({hora})', { hora: time });
 }
 
 function fpsText(game) {
   if (game?.fps != null) return String(game.fps);
-  return game?.rtss ? 'sem jogo' : 'abra o RTSS';
+  return game?.rtss ? t('sem jogo') : t('abra o RTSS');
 }
 
 function buildStatTiles(s) {
@@ -72,13 +73,13 @@ function buildStatTiles(s) {
     cpu: statMini({ label: 'CPU', pct: s.cpuPercent, value: `${s.cpuPercent}%` }),
     ram: statMini({ label: 'RAM', pct: s.ramPercent, value: `${s.ramUsedGB}/${s.ramTotalGB}GB`, shortValue: `${Math.round(s.ramPercent)}%` }),
     fps: statMini({ label: 'FPS', pct: 0, value: fpsText(s.game), extraClass: 'fps', stale: s.game?.fps == null }),
-    disk: statMini({ label: 'DISCO', pct: s.diskPercent, value: `${s.diskFreeGB}GB livre`, shortValue: `${s.diskFreeGB}G`, extraClass: 'disk' }),
+    disk: statMini({ label: t('DISCO'), pct: s.diskPercent, value: t('{gb}GB livre', { gb: s.diskFreeGB }), shortValue: `${s.diskFreeGB}G`, extraClass: 'disk' }),
     claude5h: s.claude
       ? statMini({ label: claude5hLabel(s.claude), short: '5H', pct: s.claude.claudePercent, value: `${s.claude.claudePercent}%`, extraClass: 'claude', stale })
       : null,
     claudeWeek:
       s.claude && s.claude.claudeWeeklyPercent !== null
-        ? statMini({ label: 'CLAUDE SEM', short: 'SEM', pct: s.claude.claudeWeeklyPercent, value: `${s.claude.claudeWeeklyPercent}%`, extraClass: 'claude', stale })
+        ? statMini({ label: t('CLAUDE SEM'), short: t('SEM'), pct: s.claude.claudeWeeklyPercent, value: `${s.claude.claudeWeeklyPercent}%`, extraClass: 'claude', stale })
         : null,
   };
 }

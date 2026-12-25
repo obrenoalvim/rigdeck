@@ -74,3 +74,25 @@ test('replaceAll troca a lista inteira (import)', () => {
   assert.deepStrictEqual(store.list(), novos);
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(file, 'utf8')), novos);
 });
+
+test('replaceAll com arquivo cortado nao sobrescreve o .bak com o arquivo cortado', () => {
+  const file = tempFile();
+  const store = createStore(file);
+  store.create({ id: 'a', name: 'Bom', steps: [] });
+  store.create({ id: 'b', name: 'Tambem bom', steps: [] });
+  fs.writeFileSync(file, '[{"id":"a","na');
+  store.replaceAll([{ id: 'c', name: 'Novo', steps: [] }]);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(`${file}.bak`, 'utf8')), [{ id: 'a', name: 'Bom', steps: [] }]);
+});
+
+test('arquivo cortado nao vira a copia do dia', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rigdeck-copia-'));
+  try {
+    const file = path.join(dir, 'presets.json');
+    fs.writeFileSync(file, '[{"id":"a","na');
+    createStore(file, { dailyBackup: true }).replaceAll([{ id: 'c', name: 'Novo', steps: [] }]);
+    assert.deepStrictEqual(fs.readdirSync(dir), ['presets.json']);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -1,6 +1,7 @@
 import { registerWidget } from './registry.js';
 import { api } from '../api.js';
 import { showToast } from '../toast.js';
+import { t } from '../i18n.js';
 
 const LAUNCH_FEEDBACK_MS = 1500;
 
@@ -22,7 +23,7 @@ function paintGames(face, data) {
   if (!face.firstElementChild) face.append(el('span', 'widget-value'), el('span', 'widget-sub'));
   const [value, sub] = face.children;
   value.textContent = String(total);
-  sub.textContent = total ? stores.map((s) => s.id).join(' · ') : 'Nenhum jogo';
+  sub.textContent = total ? stores.map((s) => t(s.id)).join(' · ') : t('Nenhum jogo');
 }
 
 function fallbackCover(name) {
@@ -40,13 +41,13 @@ function coverOf(game) {
 }
 
 async function launch(game, card) {
-  showToast(`Abrindo ${game.name}...`);
+  showToast(t('Abrindo {nome}...', { nome: game.name }));
   card.classList.add('loading');
   setTimeout(() => card.classList.remove('loading'), LAUNCH_FEEDBACK_MS);
   try {
     await api('/widgets/games/launch', { method: 'POST', body: JSON.stringify({ target: game.target }) });
   } catch (e) {
-    showToast(`Erro abrindo ${game.name}: ${e.message}`, false);
+    showToast(t('Erro abrindo {nome}: {erro}', { nome: game.name, erro: e.message }), false);
   }
 }
 
@@ -62,10 +63,10 @@ function openGamesPanel(host) {
   const chips = el('div', 'games-chips');
   const search = el('input', 'games-search');
   search.type = 'search';
-  search.placeholder = 'Buscar jogo';
-  search.setAttribute('aria-label', 'Buscar jogo');
+  search.placeholder = t('Buscar jogo');
+  search.setAttribute('aria-label', t('Buscar jogo'));
   const grid = el('div', 'games-grid');
-  const refreshBtn = el('button', 'btn-ghost small', 'ATUALIZAR LISTA');
+  const refreshBtn = el('button', 'btn-ghost small', t('ATUALIZAR LISTA'));
   refreshBtn.type = 'button';
   host.append(chips, search, grid, refreshBtn);
 
@@ -91,8 +92,8 @@ function openGamesPanel(host) {
   const buildChips = (stores) => {
     const total = stores.reduce((n, s) => n + s.games.length, 0);
     const options = [
-      { id: null, label: 'Todos', count: total },
-      ...stores.map((s) => ({ id: s.id, label: s.id, count: s.games.length })),
+      { id: null, label: t('Todos'), count: total },
+      ...stores.map((s) => ({ id: s.id, label: t(s.id), count: s.games.length })),
     ];
     chipButtons = options.map(({ id, label, count }) => {
       const button = el('button', 'games-chip', `${label} (${count})`);
@@ -131,13 +132,13 @@ function openGamesPanel(host) {
       await api('/programs/refresh', { method: 'POST' });
       await load();
     } catch (e) {
-      showToast(`Erro atualizando lista: ${e.message}`, false);
+      showToast(t('Erro atualizando lista: {erro}', { erro: e.message }), false);
     } finally {
       refreshBtn.disabled = false;
     }
   };
 
-  load().catch((e) => showToast(`Erro lendo jogos: ${e.message}`, false));
+  load().catch((e) => showToast(t('Erro lendo jogos: {erro}', { erro: e.message }), false));
 }
 
 registerWidget({

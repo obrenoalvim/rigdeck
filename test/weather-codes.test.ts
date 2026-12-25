@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
+import './pt-locale.js';
 // @ts-expect-error módulo do front (JS puro, sem tipos)
 import { weatherInfo, formatBps } from '../public/widgets/weather-codes.js';
 

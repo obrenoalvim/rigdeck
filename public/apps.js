@@ -1,4 +1,5 @@
-import { api } from './api.js';
+import { api, bodyText } from './api.js';
+import { t } from './i18n.js';
 import { showToast } from './toast.js';
 
 const modal = document.getElementById('apps');
@@ -45,9 +46,9 @@ async function closeApp(app, btns) {
     try {
       await api(`/apps/${app.pid}/close`, { method: 'POST' });
       ok = true;
-      showToast(`Pedi pra fechar ${app.displayName || app.processName}.`);
+      showToast(t('Pedi pra fechar {nome}.', { nome: app.displayName || app.processName }));
     } catch (e) {
-      showToast(`Erro fechando ${app.displayName || app.processName}: ${e.message}`, false);
+      showToast(t('Erro fechando {nome}: {erro}', { nome: app.displayName || app.processName, erro: e.message }), false);
     }
   });
   setTimeout(() => {
@@ -60,8 +61,8 @@ async function forceApp(app, btns) {
   await withButtons(btns, async () => {
     try {
       const res = await api(`/apps/${app.pid}/kill`, { method: 'POST' });
-      if (res.ok) showToast(`${app.displayName || app.processName} encerrado.`);
-      else showToast(res.error ?? 'Não foi possível encerrar.', false);
+      if (res.ok) showToast(t('{nome} encerrado.',{ nome: app.displayName || app.processName }));
+      else showToast(res.error ? bodyText(res) : t('Não foi possível encerrar.'), false);
     } catch (e) {
       showToast(e.message, false);
     }
@@ -69,34 +70,78 @@ async function forceApp(app, btns) {
   await loadList();
 }
 
+async function focusApp(app, hwnd, btns) {
+  const name = app.displayName || app.processName;
+  await withButtons(btns, async () => {
+    try {
+      const res = await api(`/apps/${app.pid}/focus`, { method: 'POST', body: JSON.stringify({ hwnd }) });
+      if (res.ok) showToast(t('{nome} está na frente.', { nome: name }));
+      else showToast(t('O Windows não deixou trazer a janela. Toque de novo.'), false);
+    } catch (e) {
+      showToast(e.message, false);
+    }
+  });
+}
+
+function buildWindowButton(label, onClick, btns) {
+  const btn = document.createElement('button');
+  btn.className = 'app-window';
+  btn.textContent = label;
+  btn.setAttribute('aria-label', t('Trazer {nome} para a frente', { nome: label }));
+  btn.onclick = onClick;
+  btns.push(btn);
+  return btn;
+}
+
 function buildRow(app) {
   const stuck = requested.has(app.pid);
+  const name = app.displayName || app.processName;
   const row = document.createElement('div');
   row.className = stuck ? 'app-row stuck' : 'app-row';
 
+  const btns = [];
   const info = document.createElement('div');
   info.className = 'app-info';
-  const name = document.createElement('span');
-  name.className = 'app-name';
-  name.textContent = app.displayName || app.processName;
+  const nameEl = document.createElement('span');
+  nameEl.className = 'app-name';
+  nameEl.textContent = name;
   const title = document.createElement('span');
   title.className = 'app-title';
   title.textContent = app.titles[0] ?? '';
-  info.append(name, title);
+  info.append(nameEl, title);
+
+  const focusBtn = document.createElement('button');
+  focusBtn.className = 'app-focus';
+  focusBtn.setAttribute('aria-label', t('Trazer {nome} para a frente', { nome: name }));
+  focusBtn.onclick = () => focusApp(app, app.hwnds[0], btns);
+  focusBtn.append(buildIcon(app), info);
+  btns.push(focusBtn);
+
+  const main = document.createElement('div');
+  main.className = 'app-main';
+  main.append(focusBtn);
+  if (app.titles.length > 1) {
+    const windows = document.createElement('div');
+    windows.className = 'app-windows';
+    app.titles.slice(1).forEach((windowTitle, i) => {
+      const hwnd = app.hwnds[i + 1];
+      windows.append(buildWindowButton(windowTitle, () => focusApp(app, hwnd, btns), btns));
+    });
+    main.append(windows);
+  }
 
   const actions = document.createElement('div');
   actions.className = 'app-actions';
-  const btns = [];
-  const closeBtn = buildButton('FECHAR', 'btn-ghost small', () => closeApp(app, btns));
+  const closeBtn = buildButton(t('FECHAR'), 'btn-ghost small', () => closeApp(app, btns));
   btns.push(closeBtn);
   actions.append(closeBtn);
   if (stuck) {
-    const forceBtn = buildButton('FORÇAR', 'btn-ghost small danger', () => forceApp(app, btns));
+    const forceBtn = buildButton(t('FORÇAR'), 'btn-ghost small danger', () => forceApp(app, btns));
     btns.push(forceBtn);
     actions.append(forceBtn);
   }
 
-  row.append(buildIcon(app), info, actions);
+  row.append(main, actions);
   return row;
 }
 
@@ -105,7 +150,7 @@ async function loadList() {
   try {
     apps = await api('/apps');
   } catch (e) {
-    showToast(`Erro listando apps: ${e.message}`, false);
+    showToast(t('Erro listando apps: {erro}', { erro: e.message }), false);
     return;
   }
   const listed = new Set(apps.map((a) => a.pid));
@@ -113,7 +158,7 @@ async function loadList() {
   if (!apps.length) {
     const hint = document.createElement('div');
     hint.className = 'audio-empty-hint';
-    hint.textContent = 'Nenhum app com janela aberta.';
+    hint.textContent = t('Nenhum app com janela aberta.');
     listEl.replaceChildren(hint);
     return;
   }

@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { KeyedError } from './messages.js';
 
 const CONFIG_PATH =
   process.env.OBS_CONFIG_PATH ??
@@ -73,17 +74,20 @@ export function sendObsRequest(requestType: string, requestData: Record<string, 
         if (status.result) {
           done(null, msg.d.responseData || {});
         } else {
-          done(new Error(status.comment || `OBS recusou o pedido (code ${status.code})`));
+          done(status.comment ? new Error(status.comment) : new KeyedError('OBS recusou o pedido (code {codigo})', { codigo: status.code }));
         }
       }
     });
 
-    ws.on('error', (err) => done(err));
+    ws.on('error', (err: NodeJS.ErrnoException) => {
+      if (err.code !== 'ECONNREFUSED') return done(err);
+      done(new KeyedError('OBS não está aberto: nada responde na porta {porta}', { porta: config.server_port }));
+    });
 
     ws.on('close', (code, reasonBuf) => {
       if (code === 4009) return done(new Error('senha do OBS incorreta (config do obs-websocket desatualizada?)'));
       const reason = reasonBuf?.toString();
-      done(new Error(reason ? `OBS fechou a conexao: ${reason}` : `OBS fechou a conexao (code ${code})`));
+      done(reason ? new KeyedError('OBS fechou a conexao: {motivo}', { motivo: reason }) : new KeyedError('OBS fechou a conexao (code {codigo})', { codigo: code }));
     });
   });
 }

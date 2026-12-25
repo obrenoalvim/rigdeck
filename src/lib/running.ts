@@ -1,7 +1,7 @@
 import { processNameFor } from './executor.js';
 import type { Preset } from '../types.js';
 
-const NON_LAUNCH_TYPES = ['cmd', 'key', 'sound', 'obs'];
+const NON_LAUNCH_TYPES = ['cmd', 'key', 'sound', 'obs', 'text', 'power', 'close', 'audio', 'window'];
 
 export function runningPresetIds(presets: Preset[], running: Set<string>): string[] {
   const byId = new Map(presets.map((p) => [p.id, p]));
@@ -9,7 +9,7 @@ export function runningPresetIds(presets: Preset[], running: Set<string>): strin
     presets
       .filter((p) => p.kind !== 'folder')
       .filter((p) =>
-        (p.steps ?? []).some((s) => {
+        [...(p.steps ?? []), ...(p.altSteps ?? [])].some((s) => {
           if (NON_LAUNCH_TYPES.includes(s.type)) return false;
           const name = processNameFor(s);
           return !!name && running.has(name.toLowerCase());

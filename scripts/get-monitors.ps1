@@ -7,6 +7,12 @@ $screens = [System.Windows.Forms.Screen]::AllScreens | ForEach-Object {
         y       = $_.Bounds.Y
         width   = $_.Bounds.Width
         height  = $_.Bounds.Height
+        work    = [PSCustomObject]@{
+            x      = $_.WorkingArea.X
+            y      = $_.WorkingArea.Y
+            width  = $_.WorkingArea.Width
+            height = $_.WorkingArea.Height
+        }
     }
 }
 

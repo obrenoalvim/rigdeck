@@ -1,4 +1,11 @@
-export type StepType = 'launch' | 'cmd' | 'key' | 'sound' | 'obs';
+import type { MessageVars } from './lib/messages.js';
+export type StepType = 'launch' | 'cmd' | 'key' | 'sound' | 'obs' | 'text' | 'power' | 'close' | 'audio' | 'wake' | 'profile' | 'window' | 'http';
+
+export const POWER_ACTIONS = ['lock', 'display-off', 'sleep', 'restart', 'shutdown'] as const;
+export type PowerAction = (typeof POWER_ACTIONS)[number];
+
+export const WINDOW_ACTIONS = ['minimize', 'maximize', 'left', 'right', 'next-monitor', 'topmost', 'desktop'] as const;
+export type WindowAction = (typeof WINDOW_ACTIONS)[number];
 
 export type ObsAction =
   | 'scene'
@@ -18,11 +25,24 @@ export interface PresetStep {
   fullscreen?: boolean;
   command?: string;
   key?: string;
+  text?: string;
+  enter?: boolean;
   path?: string;
-  action?: ObsAction;
+  action?: ObsAction | PowerAction | WindowAction;
   sceneName?: string;
   inputName?: string;
   delayMs?: number;
+  volume?: number;
+  muted?: boolean;
+  deviceId?: string;
+  deviceName?: string;
+  mac?: string;
+  profileId?: string;
+  url?: string;
+  method?: 'GET' | 'POST';
+  body?: string;
+  headerName?: string;
+  headerValue?: string;
 }
 
 export interface Sound {
@@ -32,13 +52,18 @@ export interface Sound {
   keybind: string | null;
 }
 
-export const WIDGET_TYPES = ['stopwatch', 'timer', 'pomodoro', 'games', 'mic', 'weather', 'network', 'music', 'cs2', 'output', 'clock'];
+export const WIDGET_TYPES = ['stopwatch', 'timer', 'pomodoro', 'games', 'mic', 'weather', 'network', 'music', 'cs2', 'output', 'clock', 'notifications', 'countdown', 'todo', 'night-light', 'water', 'currency', 'disk', 'send', 'counter', 'draw', 'note', 'brightness', 'habits', 'perf', 'calendar', 'reminders', 'worldclock', 'interval', 'uptime', 'touchpad', 'feed', 'score', 'battery', 'servers', 'open-program', 'presentation', 'volume', 'sleep-timer'];
 
 export const STATE_SOURCES = ['obs-mic', 'obs-record', 'obs-stream', 'mic-muted', 'master-muted'] as const;
 
 export const TILE_SIZES = ['1x1', '2x1', '2x2'] as const;
 export type TileSize = (typeof TILE_SIZES)[number];
 export type StateSource = (typeof STATE_SOURCES)[number];
+
+export interface Schedule {
+  time: string;
+  days: number[];
+}
 
 export interface Preset {
   id: string;
@@ -50,6 +75,8 @@ export interface Preset {
   pinned?: boolean;
   steps?: PresetStep[];
   doubleSteps?: PresetStep[];
+  altSteps?: PresetStep[] | null;
+  altName?: string | null;
   triggerProcess?: string | null;
   widget?: { type: string; options?: Record<string, unknown> };
   stateSource?: StateSource | null;
@@ -60,6 +87,8 @@ export interface Preset {
   titlePos?: 'bottom' | 'top' | 'hidden';
   liveSource?: 'cpu' | 'ram' | 'disk' | 'clock' | null;
   size?: TileSize;
+  schedule?: Schedule | null;
+  confirm?: boolean | null;
 }
 
 export interface Monitor {
@@ -68,6 +97,7 @@ export interface Monitor {
   width: number;
   height: number;
   primary: boolean;
+  work: { x: number; y: number; width: number; height: number };
 }
 
 export interface Program {
@@ -82,5 +112,9 @@ export interface StepResult {
   step?: string;
   ok: boolean;
   error?: string;
+  errorKey?: string;
+  errorVars?: MessageVars;
+  stepKey?: string;
+  stepVars?: MessageVars;
   [key: string]: unknown;
 }

@@ -92,6 +92,14 @@ can be tested in isolation.
     or to a specific process. Includes `MAXIMIZE`/`RESTORE` as real window
     actions, which don't depend on the app listening for the key.
   - `sound`: plays a local audio file without blocking the preset.
+  - `close`: asks every window of a program to close, like the X button,
+    without killing it.
+  - `audio`: sets the volume of the PC or the microphone, mutes or unmutes it
+    and switches the default device.
+  - `power`: locks the PC, turns the screen off, sleeps, restarts or shuts down
+    (the last two ask first).
+  - `text`: types a saved text in the focused program, with an optional Enter.
+    Saved unencrypted, so do not use it for passwords.
   - `obs`: drives OBS via its WebSocket API (switch scene, mute/unmute mic,
     start/stop recording or streaming).
 - **Multi-step presets.** One button opens Spotify, Brave and VS Code at
@@ -140,9 +148,84 @@ can be tested in isolation.
   can be copied to another profile from its right-click menu.
 - **Connect by QR code.** The editor settings show a QR code for each
   network, so a phone joins by pointing the camera at the screen.
+- **Tabs.** Separate screens of buttons inside the same profile. The `+` next
+  to the tabs creates an empty one, and the editor moves buttons between them.
+- **Blue light filter.** A widget that warms the whole PC screen, with less blue,
+  in one tap. Works even where Windows night light has no effect.
+- **Notifications widget.** Rotates through the open apps that have something
+  new, with the unread count, and pulses when a notification arrives. Tap to
+  see the list and bring the app to the front.
+- **Button search.** The magnifier on the top bar, or the `/` key, finds a button
+  by name or initials in any tab or folder and takes you to it.
+- **Send to PC widget.** Type or paste a text on the phone and have the PC type
+  it in the focused program, copy it or open the link. It also brings the text
+  copied on the PC to the phone, only when you tap; a password marked as
+  protected never leaves the PC.
+- **Webhook action.** One tap sends an HTTP request from the PC to Home Assistant, Discord,
+  n8n or any address, with an optional body and token header. Secrets stay out of the log.
+- **Window action.** Minimize, maximize, snap to the left or right half, send to the next
+  monitor, keep on top or show the desktop, for the front window or a program you name.
+- **Ready-made kits.** Music, daily life, streaming, study, games or PC control: one tap in
+  the editor creates the whole set of buttons, with Undo.
+- **Open program widget.** Search every program and game installed on the PC and open
+  it with a tap, without making a button. The + makes one if you want it.
+- **News widget.** The latest headlines of an RSS or Atom feed of your choice. Tap a
+  story to open it on the PC or on the phone.
+- **Scoreboard widget.** Points for 2 to 6 players in a board game or a match, with
+  undo and a mark on who is ahead.
+- **Local servers widget.** The development servers open on the PC, with port and
+  program. Open the site you are building on the phone with one tap, or stop the server.
+- **Shut down later widget.** The PC shuts down, sleeps or locks after 1 to 720
+  minutes. One minute before, every open deck shows Cancel and 15 more minutes.
+- **Touchpad widget.** The phone becomes the mouse of the PC: one finger moves, a
+  tap clicks, two fingers scroll or right-click, and a double tap and hold drags.
+  Three speeds, saved on each device. The Keyboard button types on the PC too, with
+  Ctrl, Alt, Shift and Win.
+- **Volume widget.** Drag the button up or down to change the volume of the PC, the
+  microphone or one program; tap to mute.
+- **Presentation widget.** Next, back, start, black screen and exit for the slides in
+  the front window, with a timer that counts up or down to your total time.
+- **Background photo.** Put your own photo behind the buttons, on each device. It never
+  leaves that device.
+- **Photos and files to the PC.** The Send to PC widget also takes photos and files, up
+  to 2 GB each. They land in `Downloads\RigDeck` and are never opened by themselves.
+  For the way back, put files in `Downloads\RigDeck\Para o celular` and download them on the phone.
+- **Reminders widget.** A text at a set time, once or every day, with sound on every
+  device with the deck open. A phone that wakes up to 1 hour late still warns you.
+- **Counter widget.** A named number that goes up or down by 1, 5 or 10, the
+  same on every device.
+- **Draw widget.** Flip a coin, roll a die from 4 to 100 sides or pick a name from
+  your list.
+- **Battery widget.** Charge of the laptop and of the connected Bluetooth devices that
+  report it to Windows, lowest first, with an optional warning at 20%.
+- **Disk widget.** Free space of the drive you pick, with an alert color below
+  10%. Tap to see every drive.
+- **Water and currency widgets.** Glasses of water today against your goal, and
+  the daily rate of one currency in another, with the change from the previous
+  business day.
+- **Buttons on a schedule.** A button can run by itself at a set time on the days you pick. The editor settings list them all, with the last result and a switch to pause. A failure shows up on the deck.
+- **Brightness widget.** Change the brightness of each monitor from the phone, when the monitor accepts it (DDC/CI).
+- **Note widget.** Free text saved with the button, the same on every device.
+- **Edit lock per device.** Stops moving, resizing or deleting buttons by accident on that phone.
+- **Turn on another PC.** A button wakes another computer on your network (Wake-on-LAN).
+- **Ask before running.** An option on any button, for the ones you do not want to press by accident.
+- **Two actions in one button.** The first tap runs one, the next tap runs the other, and every device shows which side is on.
+- **Many buttons at once.** In the editor, Ctrl or Shift+click to choose several, then move, color, duplicate or delete them together, with Undo.
+- **Your accent color.** Pick any color on top of the theme; it is adjusted to stay readable.
+- **English or Portuguese.** On a new device, the deck and the editor follow the language of the browser. To choose it on a device, open the editor, then Settings, "This device".
+- **Interval training widget.** Sets of work and rest with big numbers and sound cues.
+- **World clock widget.** The time in up to 4 cities on one key.
+- **Calendar widget.** Today, the month and the Brazilian national holidays, without internet.
+- **Performance widget.** Processor, memory and disk use, with a chart of the last 2 minutes.
+- **Switch profile button.** One tap changes the profile on every open deck, alone or as a step of a bigger button.
+- **Site status widget.** Whether an address answers and how fast, with the last 20 checks.
+- **Habits widget.** Mark what you did today and see the last 7 days and the streak of each habit.
+- **Countdown and to-do widgets.** Days left until a date, and a short task
+  list shared by every device.
 - **Clock widget** in any time zone, and an **FPS** reading from RivaTuner
   in the status bar (optional).
-- **Export and import.** Back up all presets in a single JSON file.
+- **Export and import.** Back up all presets in a single JSON file, or export one button or folder and add it to another deck. Only import files from people you trust: buttons open programs and run commands.
+- **Automatic backups.** One copy of the buttons per day, the last 14 kept, with Restore in the editor settings.
 - **Auto-start without admin.** Starts itself on login via a shortcut in the
   Windows Startup folder, with no elevated privileges required.
 
@@ -150,7 +233,7 @@ can be tested in isolation.
 
 | Layer | Technology |
 |---|---|
-| Backend | [Fastify](https://fastify.dev) + TypeScript, Node.js 20+ |
+| Backend | [Fastify](https://fastify.dev) + TypeScript, Node.js 22.13+ |
 | Frontend | Plain JavaScript (ES modules), zero framework, zero build step |
 | Automation | PowerShell (Win32 API via inline `Add-Type`) |
 | Tests | native `node:test`, `tsx` as the loader |
@@ -169,7 +252,7 @@ doesn't need.
 ### Prerequisites
 
 - Windows 10/11
-- [Node.js](https://nodejs.org) 20 or newer
+- [Node.js](https://nodejs.org) 22.13 or newer
 - PowerShell (already on Windows)
 
 ### Installation
@@ -199,6 +282,10 @@ file path:
 ```bash
 cp .env.example .env
 ```
+
+RigDeck answers on the PC's IP, its name or a local network name. If you put a
+reverse proxy with your own domain in front of it, list the domain in
+`ALLOWED_HOSTS` (separate several with commas).
 
 ### Auto-start on login, no admin required
 
@@ -272,7 +359,7 @@ No. The PC serves a web page, and your phone opens it in the browser. You can ad
 No. All window control depends on the Win32 API through PowerShell, so it is Windows only.
 
 **Is it safe to expose to the internet?**
-No. There is no authentication. Keep it on your local network, or put a VPN or a reverse proxy with auth in front of port 4321.
+No. The only lock is Approve new devices, in the editor settings: off by default, it makes each new device on your network wait for your OK. It is not a login for the open internet, and anything that reaches RigDeck through a proxy on this PC counts as the PC. Keep it on your local network, or put a VPN or a reverse proxy with auth in front of port 4321.
 
 **Does auto-start need admin rights?**
 No. It starts on login through a shortcut in the Windows Startup folder, with no elevated privileges.

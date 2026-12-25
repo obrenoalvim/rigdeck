@@ -36,9 +36,12 @@ while ((Get-Date) -lt $deadline) {
     if ($anyProc) {
         if (-not $noWindowDeadline) { $noWindowDeadline = (Get-Date).AddSeconds($NoWindowGraceSec) }
         if ((Get-Date) -ge $noWindowDeadline) {
+            $started = try { [string]$anyProc.StartTime.ToFileTimeUtc() } catch { $null }
             Write-Output (@{
                 ok = $true
                 pid = $anyProc.Id
+                name = $anyProc.ProcessName
+                started = $started
                 note = "processo '$ProcessName' rodando sem janela visivel -- posicionamento pulado, PID capturado pro hold-to-close"
             } | ConvertTo-Json -Compress)
             exit 0
@@ -81,4 +84,5 @@ if ($Fullscreen) {
 }
 [Win32Place]::SetForegroundWindow($hwnd) | Out-Null
 
-Write-Output (@{ ok = $true; pid = $proc.Id } | ConvertTo-Json -Compress)
+$started = try { [string]$proc.StartTime.ToFileTimeUtc() } catch { $null }
+Write-Output (@{ ok = $true; pid = $proc.Id; name = $proc.ProcessName; started = $started } | ConvertTo-Json -Compress)
