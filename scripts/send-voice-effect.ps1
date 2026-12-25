@@ -16,7 +16,7 @@ param(
     [switch]$DetectOnly
 )
 
-Add-Type -TypeDefinition @"
+if (-not ('ClownfishApi' -as [type])) { Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -60,7 +60,7 @@ public class ClownfishApi {
         }
     }
 }
-"@ -ErrorAction Stop
+"@ -ErrorAction Stop }
 
 try {
     if ($DetectOnly) {

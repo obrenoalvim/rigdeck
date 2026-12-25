@@ -27,6 +27,18 @@ async function assertPublic(url: URL): Promise<void> {
   if (!addresses.length || addresses.some((a) => isPrivateAddress(a.address))) throw new Error('endereco nao permitido');
 }
 
+function decodeHtml(bytes: Buffer, contentType: string | null): string {
+  const label =
+    /charset=["']?([^"';\s]+)/i.exec(contentType ?? '')?.[1] ??
+    /<meta[^>]+charset=["']?([^"'\s;>/]+)/i.exec(bytes.toString('latin1'))?.[1] ??
+    'utf-8';
+  try {
+    return new TextDecoder(label).decode(bytes);
+  } catch {
+    return bytes.toString('utf8');
+  }
+}
+
 export async function getLinkTitle(url: string): Promise<string | null> {
   let target = new URL(url);
   let res: Response | null = null;
@@ -46,5 +58,5 @@ export async function getLinkTitle(url: string): Promise<string | null> {
     size += chunk.length;
     if (size >= MAX_BYTES) break;
   }
-  return parseTitle(Buffer.concat(chunks).toString('utf8'));
+  return parseTitle(decodeHtml(Buffer.concat(chunks), res.headers.get('content-type')));
 }

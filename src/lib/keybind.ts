@@ -1,3 +1,5 @@
+import { KeyedError } from './messages.js';
+
 const MODIFIER_TOKENS: Record<string, string> = { ctrl: '^', control: '^', alt: '%', shift: '+' };
 
 const NAMED_KEYS: Record<string, string> = {
@@ -23,7 +25,7 @@ export function translateKeybind(input: string): string {
   let modifiers = '';
   for (const p of parts) {
     const token = MODIFIER_TOKENS[p];
-    if (!token) throw new Error(`modificador desconhecido: "${p}" (use ctrl/alt/shift)`);
+    if (!token) throw new KeyedError('modificador desconhecido: "{modificador}" (use ctrl/alt/shift)', { modificador: p });
     modifiers += token;
   }
 
@@ -35,7 +37,7 @@ export function translateKeybind(input: string): string {
   } else if (keyPart.length === 1) {
     keyToken = SENDKEYS_SPECIAL_CHARS.includes(keyPart) ? `{${keyPart}}` : keyPart;
   } else {
-    throw new Error(`tecla desconhecida: "${keyPart}"`);
+    throw new KeyedError('tecla desconhecida: "{tecla}"', { tecla: keyPart });
   }
 
   return modifiers + keyToken;

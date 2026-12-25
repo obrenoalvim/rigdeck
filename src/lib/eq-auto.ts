@@ -8,6 +8,11 @@ export interface EqRule {
 export interface EqAutoState {
   activeRuleId: string | null;
   savedBands: number[] | null;
+  activeBands: number[] | null;
+}
+
+function sameBands(a: number[], b: number[] | null): boolean {
+  return b !== null && a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
 export function normalizeProcessName(v: unknown): string {
@@ -24,9 +29,15 @@ export function decideEqAction(
 ): { apply: number[] | null; next: EqAutoState } {
   const target = rules.find((r) => running.has(r.process));
   if (target) {
-    if (target.id === state.activeRuleId) return { apply: null, next: state };
-    return { apply: target.bands, next: { activeRuleId: target.id, savedBands: state.savedBands ?? currentBands } };
+    if (target.id === state.activeRuleId) {
+      if (sameBands(target.bands, state.activeBands)) return { apply: null, next: state };
+      return { apply: target.bands, next: { ...state, activeBands: target.bands } };
+    }
+    return {
+      apply: target.bands,
+      next: { activeRuleId: target.id, savedBands: state.savedBands ?? currentBands, activeBands: target.bands },
+    };
   }
-  if (state.activeRuleId) return { apply: state.savedBands, next: { activeRuleId: null, savedBands: null } };
+  if (state.activeRuleId) return { apply: state.savedBands, next: { activeRuleId: null, savedBands: null, activeBands: null } };
   return { apply: null, next: state };
 }

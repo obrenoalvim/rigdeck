@@ -1,12 +1,17 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { createStore } from './presets-store.js';
+import { createStore, writeAtomic } from './presets-store.js';
+import { log } from './log.js';
 import type { Preset } from '../types.js';
 
 export interface ProfilePrefs {
   visibleStats?: string[];
   weatherCity?: string;
+  accent?: string | null;
 }
+
+export const isAccentColor = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value);
 
 export interface Profile {
   id: string;
@@ -15,27 +20,77 @@ export interface Profile {
   prefs?: ProfilePrefs;
 }
 
-interface ProfileIndex {
+export interface ProfileIndex {
   active: string;
   profiles: Profile[];
+  schedulePaused?: boolean;
 }
 
 const DEFAULT_ID = 'default';
+const DEFAULT_PROFILE: Profile = { id: DEFAULT_ID, name: 'Padrão' };
+const PROFILE_FILE_ID = /^[0-9a-f]{8}$/;
+
+function parseIndex(file: string): ProfileIndex | null {
+  if (!fs.existsSync(file)) return null;
+  try {
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return Array.isArray(data?.profiles) && typeof data.active === 'string' ? data : null;
+  } catch {
+    return null;
+  }
+}
 
 export function createProfiles(presetsFile: string) {
   const base = presetsFile.replace(/\.json$/i, '');
   const indexFile = `${base}.profiles.json`;
+  const backupFile = `${indexFile}.bak`;
   const fileFor = (id: string) => (id === DEFAULT_ID ? presetsFile : `${base}.${id}.json`);
+  let warned = false;
+
+  function rebuildFromFiles(): ProfileIndex {
+    const dir = path.dirname(base);
+    const prefix = `${path.basename(base)}.`;
+    const ids = fs
+      .readdirSync(dir)
+      .filter((name) => name.startsWith(prefix) && name.endsWith('.json'))
+      .map((name) => name.slice(prefix.length, -'.json'.length))
+      .filter((id) => PROFILE_FILE_ID.test(id))
+      .sort();
+    return {
+      active: DEFAULT_ID,
+      profiles: [DEFAULT_PROFILE, ...ids.map((id, i) => ({ id, name: `Perfil ${i + 1}` }))],
+    };
+  }
 
   function read(): ProfileIndex {
-    if (!fs.existsSync(indexFile)) return { active: DEFAULT_ID, profiles: [{ id: DEFAULT_ID, name: 'Padrão' }] };
-    return JSON.parse(fs.readFileSync(indexFile, 'utf8'));
+    const current = parseIndex(indexFile);
+    if (current) return current;
+    if (!fs.existsSync(indexFile) && !fs.existsSync(backupFile)) return { active: DEFAULT_ID, profiles: [DEFAULT_PROFILE] };
+    const recovered = parseIndex(backupFile) ?? rebuildFromFiles();
+    if (!warned) {
+      warned = true;
+      log(`perfis: índice ${indexFile} inválido, usando ${parseIndex(backupFile) ? 'a cópia .bak' : 'os arquivos de botões'}`);
+    }
+    return recovered;
   }
-  const write = (data: ProfileIndex) => fs.writeFileSync(indexFile, JSON.stringify(data, null, 2));
-  const current = () => createStore<Preset>(fileFor(read().active));
+
+  const indexTextOf = (data: ProfileIndex) => JSON.stringify(data, null, 2);
+
+  function write(data: ProfileIndex): void {
+    const text = indexTextOf(data);
+    writeAtomic(indexFile, text);
+    writeAtomic(backupFile, text);
+  }
+  const activeFile = () => fileFor(read().active);
+  const current = () => createStore<Preset>(activeFile(), { dailyBackup: true });
 
   return {
     read,
+    activeFile,
+    fileOf: fileFor,
+    indexFiles: (): string[] => [indexFile, backupFile],
+    indexText: indexTextOf,
+    presetsOf: (id: string): Preset[] => createStore<Preset>(fileFor(id)).list(),
     summary() {
       const data = read();
       return {
@@ -51,8 +106,14 @@ export function createProfiles(presetsFile: string) {
       const { theme, prefs } = data.profiles.find((p) => p.id === data.active) ?? {};
       const profile: Profile = { id: randomUUID().slice(0, 8), name, ...(theme && { theme }), ...(prefs && { prefs }) };
       createStore<Preset>(fileFor(profile.id)).replaceAll(copyCurrent ? current().list() : []);
-      write({ active: profile.id, profiles: [...data.profiles, profile] });
+      write({ ...data, active: profile.id, profiles: [...data.profiles, profile] });
       return profile;
+    },
+    rename(id: string, name: string): boolean {
+      const data = read();
+      if (!data.profiles.some((p) => p.id === id)) return false;
+      write({ ...data, profiles: data.profiles.map((p) => (p.id === id ? { ...p, name } : p)) });
+      return true;
     },
     setTheme(theme: string): void {
       const data = read();
@@ -65,6 +126,12 @@ export function createProfiles(presetsFile: string) {
     setPrefs(patch: ProfilePrefs): void {
       const data = read();
       write({ ...data, profiles: data.profiles.map((p) => (p.id === data.active ? { ...p, prefs: { ...p.prefs, ...patch } } : p)) });
+    },
+    schedulePaused(): boolean {
+      return read().schedulePaused === true;
+    },
+    setSchedulePaused(paused: boolean): void {
+      write({ ...read(), schedulePaused: paused });
     },
     activate(id: string): boolean {
       const data = read();
@@ -84,14 +151,14 @@ export function createProfiles(presetsFile: string) {
         for (const child of all.filter((p) => p.parentId === item.id)) clone(child, id);
       };
       clone(source, null);
-      const target = createStore<Preset>(fileFor(profileId));
+      const target = createStore<Preset>(fileFor(profileId), { dailyBackup: true });
       target.replaceAll([...target.list(), ...copies]);
       return true;
     },
     remove(id: string): boolean {
       const data = read();
       if (id === DEFAULT_ID || !data.profiles.some((p) => p.id === id)) return false;
-      write({ active: data.active === id ? DEFAULT_ID : data.active, profiles: data.profiles.filter((p) => p.id !== id) });
+      write({ ...data, active: data.active === id ? DEFAULT_ID : data.active, profiles: data.profiles.filter((p) => p.id !== id) });
       return true;
     },
     store: {

@@ -13,7 +13,7 @@ $asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-O
 function Await-WinRtOperation($WinRtTask, $ResultType) {
     $asTask = $asTaskGeneric.MakeGenericMethod($ResultType)
     $netTask = $asTask.Invoke($null, @($WinRtTask))
-    $netTask.Wait(8000) | Out-Null
+    if (-not $netTask.Wait(3000)) { throw 'Windows nao respondeu a tempo' }
     return $netTask.Result
 }
 

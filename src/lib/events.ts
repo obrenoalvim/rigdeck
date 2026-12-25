@@ -1,6 +1,18 @@
 import { logError } from './log.js';
+import type { ScheduleRun } from './schedule.js';
+import type { SleepEvent } from './sleep-timer.js';
 
-export type DeckEvent = { type: 'presets-changed' } | { type: 'profile-changed' } | { type: 'prefs-changed' } | { type: 'states'; states: Record<string, boolean> };
+export type DeckEvent =
+  | SleepEvent
+  | { type: 'presets-changed' }
+  | { type: 'profile-changed' }
+  | { type: 'prefs-changed' }
+  | { type: 'schedule-pause-changed'; paused: boolean }
+  | ({ type: 'schedule-ran'; id: string; name: string } & ScheduleRun)
+  | { type: 'states'; states: Record<string, boolean> }
+  | { type: 'alt'; ids: string[] }
+  | { type: 'approvals-changed' }
+  | { type: 'approval-request' };
 
 type Listener = (e: DeckEvent) => void;
 

@@ -1,7 +1,34 @@
 import fs from 'node:fs';
+import { KeyedError, bodyOf } from './messages.js';
 import type { Preset } from '../types.js';
+import { backupDaily, localDate } from './backups.js';
 
 const backupPath = (p: string) => `${p}.bak`;
+const RENAME_FALLBACK = ['EPERM', 'EACCES', 'EBUSY'];
+
+export function writeAtomic(file: string, text: string): void {
+  const tmp = `${file}.tmp`;
+  try {
+    fs.writeFileSync(tmp, text);
+    try {
+      fs.renameSync(tmp, file);
+    } catch (e) {
+      if (!RENAME_FALLBACK.includes((e as NodeJS.ErrnoException).code ?? '')) throw e;
+      fs.writeFileSync(file, text);
+    }
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
+}
+
+function isReadableJson(file: string): boolean {
+  try {
+    JSON.parse(fs.readFileSync(file, 'utf8'));
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function reorderSiblings<T extends { id: string; parentId?: string | null }>(
   list: T[],
@@ -22,7 +49,7 @@ export function reorderSiblings<T extends { id: string; parentId?: string | null
   return result;
 }
 
-export function createStore<T extends { id: string } = Preset>(filePath: string) {
+export function createStore<T extends { id: string } = Preset>(filePath: string, options: { dailyBackup?: boolean } = {}) {
   function load(): T[] {
     if (!fs.existsSync(filePath)) return [];
     const raw = fs.readFileSync(filePath, 'utf8');
@@ -30,14 +57,17 @@ export function createStore<T extends { id: string } = Preset>(filePath: string)
       return JSON.parse(raw);
     } catch (e) {
       const bak = backupPath(filePath);
-      const hint = fs.existsSync(bak) ? ` Backup do ultimo estado valido em "${bak}".` : '';
-      throw new Error(`presets.json corrompido (${(e as Error).message}).${hint}`);
+      const hint = fs.existsSync(bak) ? bodyOf(' Backup do ultimo estado valido em "{arquivo}".', { arquivo: bak }) : '';
+      throw new KeyedError('presets.json corrompido ({motivo}).{dica}', { motivo: (e as Error).message, dica: hint });
     }
   }
 
   function save(presets: T[]): void {
-    if (fs.existsSync(filePath)) fs.copyFileSync(filePath, backupPath(filePath));
-    fs.writeFileSync(filePath, JSON.stringify(presets, null, 2));
+    if (isReadableJson(filePath)) {
+      fs.copyFileSync(filePath, backupPath(filePath));
+      if (options.dailyBackup) backupDaily(filePath, localDate());
+    }
+    writeAtomic(filePath, JSON.stringify(presets, null, 2));
   }
 
   function list(): T[] {

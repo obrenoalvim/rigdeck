@@ -50,6 +50,21 @@ export function canKill(app: OpenApp, selfPid: number): boolean {
   return app.pid !== selfPid && !PROTECTED_PROCESSES.includes(app.processName.toLowerCase());
 }
 
+export function pickFocusWindow(app: OpenApp, hwnd?: number): number | null {
+  if (hwnd === undefined) return app.hwnds[0] ?? null;
+  return app.hwnds.includes(hwnd) ? hwnd : null;
+}
+
+export type FocusRunner = (script: string, args: Record<string, number>) => Promise<string>;
+
+export async function focusWindow(
+  hwnd: number,
+  run: FocusRunner = (script, args) => runPsScript('fast', script, args)
+): Promise<boolean> {
+  const result = JSON.parse(await run('focus-window.ps1', { Hwnd: hwnd }));
+  return result.ok === true;
+}
+
 export async function getOpenApps(): Promise<OpenApp[]> {
   const apps = groupApps(JSON.parse(await runPsScript('fast', 'list-windows.ps1')), process.pid);
   const paths = apps.map((a) => a.exePath).filter((p): p is string => p !== null);
