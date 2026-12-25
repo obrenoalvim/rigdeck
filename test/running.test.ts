@@ -18,6 +18,11 @@ test('pasta acende quando um descendente roda', () => {
   assert.deepEqual(runningPresetIds(presets, new Set(['cs2'])), ['f', 'g']);
 });
 
+test('processo digitado com .exe também acende o preset', () => {
+  const comExe: Preset[] = [{ id: 'x', name: 'Spotify', steps: [{ type: 'launch', target: 'C:\\x\\spotify.exe', processName: 'Spotify.exe' }] }];
+  assert.deepEqual(runningPresetIds(comExe, new Set(['spotify'])), ['x']);
+});
+
 test('nada acende sem processo rodando', () => {
   assert.deepEqual(runningPresetIds(presets, new Set()), []);
 });

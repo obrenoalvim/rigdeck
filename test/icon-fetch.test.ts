@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert';
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
+import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -13,15 +15,17 @@ test.after(() => {
   fs.rmSync(cacheDir, { recursive: true, force: true });
 });
 
-test('lookupIcon respeita negative-cache sem precisar de rede', async () => {
+test('lookupIcon respeita negative-cache sem precisar de rede', async (t) => {
   const key = cacheKeyFor('Jogo Que Nao Existe De Verdade', null);
   fs.mkdirSync(cacheDir, { recursive: true });
   fs.writeFileSync(path.join(cacheDir, 'index.json'), JSON.stringify({ [key]: null }));
 
-  const start = Date.now();
+  const get = t.mock.method(https, 'get', () => {
+    throw new Error('rede bloqueada no teste');
+  });
   const result = await lookupIcon('Jogo Que Nao Existe De Verdade', null);
   assert.strictEqual(result, null);
-  assert.ok(Date.now() - start < 200, 'nao deveria bater rede com negative-cache preenchido');
+  assert.strictEqual(get.mock.callCount(), 0);
 });
 
 test('lookupIcon retorna o caminho do arquivo ja cacheado sem bater rede', async () => {
@@ -32,6 +36,16 @@ test('lookupIcon retorna o caminho do arquivo ja cacheado sem bater rede', async
 
   const result = await lookupIcon('Jogo Cacheado', 'target-x');
   assert.strictEqual(result, path.join(cacheDir, `${key}.jpg`));
+});
+
+test('lookupIcon desiste quando o Steam fica mudo, em vez de ficar preso para sempre', async (t) => {
+  const pedido = new EventEmitter() as EventEmitter & { destroy: (err: Error) => void };
+  pedido.destroy = (err) => pedido.emit('error', err);
+  t.mock.method(https, 'get', () => pedido as never);
+  const pending = lookupIcon('Jogo Sem Resposta Do Steam', null);
+  pedido.emit('timeout');
+  const resultado = await Promise.race([pending, new Promise((resolve) => setTimeout(() => resolve('preso'), 1000))]);
+  assert.strictEqual(resultado, null);
 });
 
 test('cacheKeyFor prioriza target sobre name (games com mesmo nome, targets diferentes nao colidem)', () => {

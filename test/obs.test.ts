@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import net from 'node:net';
 import { WebSocketServer } from 'ws';
 
 const configPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rigdeck-obs-')), 'config.json');
@@ -34,6 +35,17 @@ test('getObsConfig lanca erro claro quando config nao existe', () => {
 test('sendObsRequest rejeita quando servidor websocket do OBS esta desligado', async () => {
   writeConfig({ server_enabled: false });
   await assert.rejects(() => sendObsRequest('GetSceneList'), /servidor WebSocket do OBS esta desligado/);
+});
+
+test('sendObsRequest explica em português quando nada escuta na porta do OBS', async () => {
+  const porta = await new Promise<number>((resolve) => {
+    const servidor = net.createServer().listen(0, '127.0.0.1', () => {
+      const { port } = servidor.address() as net.AddressInfo;
+      servidor.close(() => resolve(port));
+    });
+  });
+  writeConfig({ server_port: porta });
+  await assert.rejects(() => sendObsRequest('GetSceneList'), /OBS não está aberto/);
 });
 
 test('sendObsRequest completa handshake de auth e resolve com a responseData', async () => {

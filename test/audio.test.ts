@@ -1,6 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { parseAudioStateOutput, clampDb, eqBlock, parseEqBlock, buildVoiceArgs, normalizeEqPreset, toEqBands } from '../src/lib/audio.js';
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
+import type { ChildProcess } from 'node:child_process';
+import {
+  parseAudioStateOutput,
+  clampDb,
+  eqBlock,
+  parseEqBlock,
+  buildVoiceArgs,
+  normalizeEqPreset,
+  toEqBands,
+  createVoiceStateCache,
+  createMeterStream,
+} from '../src/lib/audio.js';
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+class FakeMeter extends EventEmitter {
+  readonly stdout = new PassThrough();
+  killed = false;
+  kill() {
+    this.killed = true;
+    this.emit('exit', null);
+    return true;
+  }
+}
 
 test('normaliza master, mic e sessoes', () => {
   const out = parseAudioStateOutput(
@@ -125,4 +150,129 @@ test('buildVoiceArgs -- pitch customizado, com clamp', () => {
 test('buildVoiceArgs -- enabled tem prioridade sobre voice', () => {
   assert.deepStrictEqual(buildVoiceArgs({ enabled: true }), ['-Command', '2', '-Arg1', '0']);
   assert.deepStrictEqual(buildVoiceArgs({ enabled: false }), ['-Command', '2', '-Arg1', '1']);
+});
+
+test('cache de voz junta pedidos simultaneos numa so leitura', async () => {
+  let reads = 0;
+  let finish!: (value: { running: boolean }) => void;
+  const cache = createVoiceStateCache(() => {
+    reads++;
+    return new Promise((resolve) => (finish = resolve));
+  });
+  const calls = [cache.get(), cache.get()];
+  assert.strictEqual(reads, 1);
+  finish({ running: true });
+  assert.deepStrictEqual(await Promise.all(calls), [{ running: true }, { running: true }]);
+});
+
+test('cache de voz vale 3 segundos e depois relê', async () => {
+  let clock = 0;
+  let reads = 0;
+  const cache = createVoiceStateCache(async () => ({ running: ++reads > 1 }), 3000, () => clock);
+  assert.deepStrictEqual(await cache.get(), { running: false });
+  clock = 2999;
+  await cache.get();
+  assert.strictEqual(reads, 1);
+  clock = 3000;
+  assert.deepStrictEqual(await cache.get(), { running: true });
+  assert.strictEqual(reads, 2);
+});
+
+test('cache de voz junta à leitura pendente há mais que a validade e conta os 3 s da resposta', async () => {
+  let clock = 0;
+  let reads = 0;
+  let finish!: (value: { running: boolean }) => void;
+  const cache = createVoiceStateCache(
+    () => {
+      reads++;
+      return new Promise((resolve) => (finish = resolve));
+    },
+    3000,
+    () => clock
+  );
+  const first = cache.get();
+  clock = 5000;
+  assert.strictEqual(cache.get(), first);
+  finish({ running: true });
+  await first;
+  clock = 7999;
+  assert.strictEqual(cache.get(), first);
+  assert.strictEqual(reads, 1);
+  clock = 8000;
+  cache.get();
+  assert.strictEqual(reads, 2);
+});
+
+test('leitura descartada por clear não reativa o cache de voz', async () => {
+  let clock = 0;
+  const finishers: Array<(value: { running: boolean }) => void> = [];
+  const cache = createVoiceStateCache(
+    () => new Promise((resolve) => finishers.push(resolve)),
+    3000,
+    () => clock
+  );
+  const stale = cache.get();
+  cache.clear();
+  const fresh = cache.get();
+  finishers[1]({ running: true });
+  await fresh;
+  clock = 2000;
+  finishers[0]({ running: false });
+  await stale;
+  assert.strictEqual(cache.get(), fresh);
+  clock = 3000;
+  cache.get();
+  assert.strictEqual(finishers.length, 3);
+});
+
+test('clear do cache de voz força nova leitura', async () => {
+  let reads = 0;
+  const cache = createVoiceStateCache(async () => ({ running: ++reads > 1 }));
+  await cache.get();
+  cache.clear();
+  assert.deepStrictEqual(await cache.get(), { running: true });
+});
+
+test('medidor abre um processo, entrega dados e stop mata sem religar', async () => {
+  const procs: FakeMeter[] = [];
+  const meters = createMeterStream(() => {
+    const proc = new FakeMeter();
+    procs.push(proc);
+    return proc as unknown as ChildProcess;
+  });
+  const received: unknown[] = [];
+  meters.subscribe((data) => received.push(data));
+  assert.strictEqual(procs.length, 1);
+  procs[0].stdout.write('{"master":0.5}\n');
+  await sleep(10);
+  assert.deepStrictEqual(received, [{ master: 0.5 }]);
+  meters.stop();
+  assert.strictEqual(procs[0].killed, true);
+  assert.strictEqual(procs.length, 1);
+});
+
+test('medidor reabre o processo quando ele cai sozinho com assinante ativo', () => {
+  const procs: FakeMeter[] = [];
+  const meters = createMeterStream(() => {
+    const proc = new FakeMeter();
+    procs.push(proc);
+    return proc as unknown as ChildProcess;
+  });
+  meters.subscribe(() => {});
+  procs[0].emit('exit', 1);
+  assert.strictEqual(procs.length, 2);
+});
+
+test('medidor que falha ao subir nao derruba o processo e volta no proximo assinante', () => {
+  const procs: FakeMeter[] = [];
+  const meters = createMeterStream(() => {
+    const proc = new FakeMeter();
+    procs.push(proc);
+    return proc as unknown as ChildProcess;
+  });
+  const sair = meters.subscribe(() => {});
+  assert.doesNotThrow(() => procs[0].emit('error', new Error('spawn ENOENT')));
+  sair();
+  meters.subscribe(() => {});
+  assert.strictEqual(procs.length, 2);
 });

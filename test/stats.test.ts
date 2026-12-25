@@ -1,11 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {
   cpuPercentFromSamples,
   getMemoryStats,
   getDiskStats,
   getClaudeSessionStats,
   isSnapshotStale,
+  isUsageCacheFresh,
 } from '../src/lib/stats.js';
 
 test('cpuPercentFromSamples calcula % de uso a partir do delta idle/total', () => {
@@ -60,6 +64,26 @@ test('isSnapshotStale verdadeiro para timestamp no futuro (relogio dessincroniza
   assert.strictEqual(isSnapshotStale(now + 60_000, now), true);
 });
 
+test('falha da API de uso não é refeita a cada chamada, para não bater no limite', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rigdeck-stats-'));
+  const antes = process.env.CLAUDE_CONFIG_DIR;
+  process.env.CLAUDE_CONFIG_DIR = dir;
+  t.after(() => {
+    if (antes === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = antes;
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  fs.writeFileSync(
+    path.join(dir, '.credentials.json'),
+    JSON.stringify({ claudeAiOauth: { accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 3_600_000 } }),
+  );
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 429 }));
+  await getClaudeSessionStats();
+  await getClaudeSessionStats();
+  assert.strictEqual(fetch.mock.callCount(), 1);
+  assert.deepStrictEqual(fs.readdirSync(dir), ['.credentials.json']);
+});
+
 test('getClaudeSessionStats retorna null ou um percentual plausivel', async () => {
   const stats = await getClaudeSessionStats();
   if (stats === null) return;
@@ -69,4 +93,13 @@ test('getClaudeSessionStats retorna null ou um percentual plausivel', async () =
     stats.claudeWeeklyPercent === null ||
       (stats.claudeWeeklyPercent >= 0 && stats.claudeWeeklyPercent <= 100),
   );
+});
+
+test('uso guardado do Claude vence quando a janela de 5h renova, sem repetir consulta', () => {
+  const reset = Date.parse('2026-01-01T12:00:00Z');
+  const result = { claudeResetsAt: '2026-01-01T12:00:00Z' };
+  assert.equal(isUsageCacheFresh({ fetchedAt: reset - 30_000, result }, reset - 1), true);
+  assert.equal(isUsageCacheFresh({ fetchedAt: reset - 30_000, result }, reset), false);
+  assert.equal(isUsageCacheFresh({ fetchedAt: reset + 1_000, result }, reset + 20_000), true);
+  assert.equal(isUsageCacheFresh({ fetchedAt: reset, result: { claudeResetsAt: null } }, reset + 1_000), true);
 });

@@ -51,6 +51,14 @@ test('busy() reflete envios em voo e valores na fila', async () => {
   assert.strictEqual(sender.busy(), false);
 });
 
+test('revision() muda a cada ajuste, para descartar leitura que chegou depois dele', () => {
+  const fake = fakeSend();
+  const sender = createLatestSender(fake.send, () => {});
+  const antes = sender.revision();
+  sender.set('a', 10);
+  assert.notStrictEqual(sender.revision(), antes);
+});
+
 test('envio rejeitado chama onError e a fila continua', async () => {
   const fake = fakeSend();
   const errors: unknown[] = [];
