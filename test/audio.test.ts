@@ -276,3 +276,48 @@ test('medidor que falha ao subir nao derruba o processo e volta no proximo assin
   meters.subscribe(() => {});
   assert.strictEqual(procs.length, 2);
 });
+
+test('estado dos canais chega pelo stream e quem entra depois recebe o ultimo', async () => {
+  const procs: FakeMeter[] = [];
+  const state = { master: { volume: 40, muted: false }, mic: { available: false, volume: 0, muted: false }, sessions: [] };
+  const meters = createMeterStream(
+    () => {
+      const proc = new FakeMeter();
+      procs.push(proc);
+      return proc as unknown as ChildProcess;
+    },
+    async () => state
+  );
+  const first: unknown[] = [];
+  const late: unknown[] = [];
+  meters.subscribe((data) => first.push(data));
+  procs[0].stdout.write('{"type":"state","ok":true}\n');
+  await sleep(10);
+  meters.subscribe((data) => late.push(data));
+  assert.deepStrictEqual(first, [{ type: 'state', state }]);
+  assert.deepStrictEqual(late, first);
+  meters.stop();
+  const reopened: unknown[] = [];
+  meters.subscribe((data) => reopened.push(data));
+  assert.deepStrictEqual(reopened, []);
+});
+
+test('leitura de estado que demora nao passa por cima da mais nova', async () => {
+  const proc = new FakeMeter();
+  const waiting: Array<(volume: number) => void> = [];
+  const meters = createMeterStream(
+    () => proc as unknown as ChildProcess,
+    () =>
+      new Promise((resolve) =>
+        waiting.push((volume) => resolve({ master: { volume, muted: false }, mic: { available: false, volume: 0, muted: false }, sessions: [] }))
+      )
+  );
+  const volumes: number[] = [];
+  meters.subscribe((data) => volumes.push((data.state as { master: { volume: number } }).master.volume));
+  proc.stdout.write('{"type":"state"}\n{"type":"state"}\n');
+  await sleep(10);
+  waiting[1](60);
+  waiting[0](40);
+  await sleep(10);
+  assert.deepStrictEqual(volumes, [60]);
+});

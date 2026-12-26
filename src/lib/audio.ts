@@ -69,7 +69,11 @@ export function parseAudioStateOutput(json: string): AudioState {
 }
 
 export async function getAudioState(): Promise<AudioState> {
-  const state = parseAudioStateOutput(await callPsWorker('fast', { op: 'state' }));
+  return describeAudioState(await callPsWorker('fast', { op: 'state' }));
+}
+
+async function describeAudioState(json: string): Promise<AudioState> {
+  const state = parseAudioStateOutput(json);
   const paths = state.sessions.map((s) => s.exePath).filter((p): p is string => p !== null);
   const descriptions = await describeExes(paths);
   for (const s of state.sessions) {
@@ -88,18 +92,36 @@ export interface SetVolumeParams {
 export async function setAudioVolume({ target, pid, volume, muted }: SetVolumeParams): Promise<Record<string, unknown>> {
   const result = JSON.parse(await callPsWorker('fast', { op: 'set', target, pid: pid ?? 0, volume: volume ?? null, muted: muted ?? null }));
   if (!result.ok) throw new Error(result.error || 'falha desconhecida');
-  broadcastAudioStateChanged();
   return result;
 }
 
 type MeterCallback = (data: Record<string, unknown>) => void;
 
-export function createMeterStream(spawnProc: () => ChildProcess) {
+export function createMeterStream(spawnProc: () => ChildProcess, readState: (json: string) => Promise<AudioState> = describeAudioState) {
   const subscribers = new Set<MeterCallback>();
   let proc: ChildProcess | null = null;
+  let lastState: Record<string, unknown> | null = null;
+  let stateSeq = 0;
 
   function emit(data: Record<string, unknown>): void {
     for (const cb of subscribers) cb(data);
+  }
+
+  function forgetState(): void {
+    lastState = null;
+    stateSeq++;
+  }
+
+  async function emitState(json: string): Promise<void> {
+    const seq = ++stateSeq;
+    try {
+      const state = await readState(json);
+      if (seq !== stateSeq) return;
+      lastState = { type: 'state', state };
+      emit(lastState);
+    } catch (e) {
+      emit({ error: (e as Error).message });
+    }
   }
 
   function start(): void {
@@ -114,11 +136,13 @@ export function createMeterStream(spawnProc: () => ChildProcess) {
       } catch {
         return;
       }
-      emit(data);
+      if (data.type === 'state') void emitState(line);
+      else emit(data);
     });
     child.on('exit', () => {
       if (proc !== child) return;
       proc = null;
+      forgetState();
       if (subscribers.size > 0) start();
     });
     child.on('error', () => {
@@ -129,15 +153,16 @@ export function createMeterStream(spawnProc: () => ChildProcess) {
   function stop(): void {
     const current = proc;
     proc = null;
+    forgetState();
     current?.kill();
   }
 
   return {
-    emit,
     stop,
     subscribe(callback: MeterCallback): () => void {
       if (subscribers.size === 0) start();
       subscribers.add(callback);
+      if (lastState) callback(lastState);
       return () => {
         subscribers.delete(callback);
         if (subscribers.size === 0) stop();
@@ -149,10 +174,6 @@ export function createMeterStream(spawnProc: () => ChildProcess) {
 const meters = createMeterStream(() =>
   spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', METERS_STREAM_SCRIPT])
 );
-
-function broadcastAudioStateChanged(): void {
-  meters.emit({ type: 'state-changed' });
-}
 
 export function subscribeMeters(callback: MeterCallback): () => void {
   return meters.subscribe(callback);

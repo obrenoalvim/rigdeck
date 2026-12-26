@@ -15,7 +15,9 @@ const appOutputCache = new Map();
 let renderOutputs = null;
 let outputStatus = null;
 
-let pollTimer = null;
+let holdTimer = null;
+let lastState = null;
+let drawnState = '';
 let meterSource = null;
 let dragging = false;
 let lastInput = 0;
@@ -24,7 +26,10 @@ const meterEls = new Map();
 const volumeHandlers = new Map();
 const volumeSender = createLatestSender(
   (key, v) => volumeHandlers.get(key)(v),
-  (e) => showToast(t('Erro ajustando volume: {erro}', { erro: e.message }), false)
+  (e) => {
+    showToast(t('Erro ajustando volume: {erro}', { erro: e.message }), false);
+    redrawChannels();
+  }
 );
 const isHolding = () => dragging || volumeSender.busy() || Date.now() - lastInput < 1000;
 
@@ -48,6 +53,7 @@ function wireMuteBtn(btn, initialMuted, onToggle, label) {
       await onToggle(muted);
     } catch (e) {
       showToast(t('Erro: {erro}', { erro: e.message }), false);
+      redrawChannels();
     }
   };
 }
@@ -156,6 +162,7 @@ function buildChannelStrip({ key, label, icon, iconPath, volume, muted, onVolume
 async function refreshAudioState() {
   if (isHolding()) return;
   const revision = volumeSender.revision();
+  const known = lastState;
   let state;
   try {
     state = await api('/audio');
@@ -163,7 +170,28 @@ async function refreshAudioState() {
     showToast(t('Erro lendo áudio: {erro}', { erro: e.message }), false);
     return;
   }
-  if (isHolding() || volumeSender.revision() !== revision) return;
+  if (volumeSender.revision() === revision && lastState === known) showAudioState(state);
+}
+
+function showAudioState(state) {
+  lastState = state;
+  clearTimeout(holdTimer);
+  if (isHolding()) {
+    holdTimer = setTimeout(() => showAudioState(lastState), 300);
+    return;
+  }
+  const next = JSON.stringify(state);
+  if (next === drawnState) return;
+  drawnState = next;
+  drawChannels(state);
+}
+
+function redrawChannels() {
+  drawnState = '';
+  if (lastState) showAudioState(lastState);
+}
+
+function drawChannels(state) {
   meterEls.clear();
   channelsEl.innerHTML = '';
 
@@ -1108,8 +1136,8 @@ function startMeterStream() {
       return;
     }
     if (data.error) return;
-    if (data.type === 'state-changed') {
-      refreshAudioState();
+    if (data.type === 'state') {
+      showAudioState(data.state);
       return;
     }
     updateMeter('master', data.master || 0);
@@ -1141,14 +1169,10 @@ export function openAudioMixer() {
   refreshVoice();
   refreshSounds();
   startMeterStream();
-  clearInterval(pollTimer);
-  pollTimer = setInterval(refreshAudioState, 2000);
 }
 
 function closeAudioMixer() {
   modal.classList.remove('open');
-  clearInterval(pollTimer);
-  pollTimer = null;
   stopMeterStream();
 }
 
@@ -1194,11 +1218,8 @@ document.addEventListener('keydown', (e) => {
 
 document.addEventListener('visibilitychange', () => {
   if (!modal.classList.contains('open')) return;
-  clearInterval(pollTimer);
-  pollTimer = null;
   stopMeterStream();
   if (document.visibilityState !== 'visible') return;
   refreshAudioState();
   startMeterStream();
-  pollTimer = setInterval(refreshAudioState, 2000);
 });

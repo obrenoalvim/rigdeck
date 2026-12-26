@@ -241,8 +241,31 @@ namespace AudioLib {
             return peak;
         }
 
+        static Dictionary<int, KeyValuePair<DateTime, string[]>> known = new Dictionary<int, KeyValuePair<DateTime, string[]>>();
+
+        static string[] Describe(int pid, Dictionary<int, KeyValuePair<DateTime, string[]>> next) {
+            var info = new string[] { "?", null };
+            try {
+                using (var proc = Process.GetProcessById(pid)) {
+                    info[0] = proc.ProcessName;
+                    var started = proc.StartTime;
+                    KeyValuePair<DateTime, string[]> old;
+                    if (known.TryGetValue(pid, out old) && old.Key == started) {
+                        next[pid] = old;
+                        return old.Value;
+                    }
+                    info[1] = proc.MainModule.FileName;
+                    var desc = proc.MainModule.FileVersionInfo.FileDescription;
+                    if (!string.IsNullOrEmpty(desc)) info[0] = desc;
+                    next[pid] = new KeyValuePair<DateTime, string[]>(started, info);
+                }
+            } catch { }
+            return info;
+        }
+
         public static SessionInfo[] GetSessions() {
             var list = new List<SessionInfo>();
+            var next = new Dictionary<int, KeyValuePair<DateTime, string[]>>();
             foreach (var kv in EnumSessions()) {
                 var simple = (ISimpleAudioVolume)kv.Value;
                 float vol;
@@ -250,25 +273,41 @@ namespace AudioLib {
                 bool muted;
                 simple.GetMute(out muted);
 
-                string name = "?";
-                string exePath = null;
-                try {
-                    var proc = Process.GetProcessById(kv.Key);
-                    name = proc.ProcessName;
-                    exePath = proc.MainModule.FileName;
-                    var desc = proc.MainModule.FileVersionInfo.FileDescription;
-                    if (!string.IsNullOrEmpty(desc)) name = desc;
-                } catch { }
-
+                var info = Describe(kv.Key, next);
                 list.Add(new SessionInfo {
                     Pid = kv.Key,
-                    ProcessName = name,
-                    ExePath = exePath,
+                    ProcessName = info[0],
+                    ExePath = info[1],
                     Volume = (int)Math.Round(vol * 100),
                     Muted = muted
                 });
             }
+            known = next;
             return list.ToArray();
+        }
+
+        static string LevelKey(EDataFlow flow) {
+            try {
+                var endpoint = GetEndpointVolume(flow);
+                float level;
+                bool muted;
+                endpoint.GetMasterVolumeLevelScalar(out level);
+                endpoint.GetMute(out muted);
+                return Math.Round(level * 100) + (muted ? "m" : "");
+            } catch { return "-"; }
+        }
+
+        public static string GetStateKey() {
+            var key = new System.Text.StringBuilder(LevelKey(EDataFlow.eRender) + "|" + LevelKey(EDataFlow.eCapture));
+            foreach (var kv in EnumSessions()) {
+                float level;
+                bool muted;
+                var simple = (ISimpleAudioVolume)kv.Value;
+                simple.GetMasterVolume(out level);
+                simple.GetMute(out muted);
+                key.Append("|" + kv.Key + ":" + Math.Round(level * 100) + (muted ? "m" : ""));
+            }
+            return key.ToString();
         }
 
         public static void SetSessionVolume(int pid, float level) {
