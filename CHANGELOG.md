@@ -183,6 +183,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   tiles (CPU/RAM/disk/Claude) show.
 
 ### Changed
+- The Sound mixer gets its channels through the live stream it already used for the level bars, instead of asking every 2 seconds. A volume changed on the PC shows up in about a quarter of a second, and the list is only redrawn when something changed.
 - Opening the deck again no longer asks the server about files that did not
   change: only the page itself is checked.
 - A step that is not fullscreen keeps the program's own window size: it is
@@ -193,6 +194,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Button editor redesigned like the Stream Deck app: keys on the left, searchable action list, properties of the selected key, autosave. Opens at `/config/` from the ⚙ button; the old CONFIG panel is gone.
 
 ### Fixed
+- Holding a button to close what it opened works every time: a finger that rolls a little no longer cancels the hold, holding over the icon no longer starts dragging the picture, and letting go no longer opens the program again. Moving a button now needs a slightly longer drag.
+- Games released recently on Steam show their cover on the button, in the games list, in the program picker and in the editor. Steam moved those pictures and the old address no longer has them.
+- Renewing the Claude sign-in for the usage numbers no longer writes over a sign-in that Claude Code saved at the same moment.
+- Sending a file over 2 GB, or a very small one, no longer leaves the phone screen on until you leave the deck.
+- Site names with codes such as `&#8211;` in the title are read right when you add a site button.
+- Game covers looked up at the same time are all remembered, instead of only the last one.
+- The size shown while you drag the corner of a widget follows the interface language.
+- The weather gives up after 10 seconds without an answer, and tries again later.
+- A scheduled button that could not run because the monitors were not read shows the failure, instead of nothing.
 - The deck no longer asks the PC which window is in front when no folder opens by program, and the Batteries panel stops reading while the page is hidden.
 - Close program and Window find the program even with a stray space around its name, and maximizing a minimized window always maximizes it.
 - Claude usage updates right when the 5-hour window renews, instead of showing the old percentage for up to 5 minutes.

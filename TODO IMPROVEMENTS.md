@@ -4,6 +4,15 @@
 
 ## Pending Changes
 
+### Hold to close ignores the alternate action
+- **Category:** Bug / Product
+- **Flagged by:** QA, PO
+- **What:** `POST /api/presets/:id/kill` closes the programs of `steps` and `doubleSteps`, never the ones in `altSteps`.
+- **Where:** `src/server.ts`, kill route.
+- **Why:** A program opened by the alternate side of a button stays open after holding it.
+- **Risk:** When the two sides use different programs, closing both may end one the user opened by hand. Needs a decision.
+- **Effort:** Low
+
 ### Picker: mark programs already on the deck / skip duplicates
 - **Category:** Feature
 - **Flagged by:** UX, PO
