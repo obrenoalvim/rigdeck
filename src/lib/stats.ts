@@ -197,7 +197,8 @@ async function fetchClaudeUsageViaOAuth(claudeDir: string) {
     const refreshed = await refreshOAuthToken(oauth);
     if (!refreshed) return null;
     oauth = refreshed;
-    await writeCredentialsBack(creds.credsPath, creds.data, oauth);
+    const current = await readCredentialsFile(claudeDir);
+    if (current?.oauth.refreshToken === creds.oauth.refreshToken) await writeCredentialsBack(creds.credsPath, current.data, oauth);
   }
 
   const usage = await fetchUsageFromApi(oauth.accessToken);

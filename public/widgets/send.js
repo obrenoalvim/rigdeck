@@ -137,14 +137,6 @@ function openSendPanel(host) {
   copyReceivedBtn.onclick = () => copyReceived();
 
   const queue = [];
-  let wake = null;
-
-  const keepAwake = async (on) => {
-    if (!on) return wake?.release();
-    try {
-      wake = await navigator.wakeLock?.request('screen');
-    } catch {}
-  };
 
   const upload = (item) =>
     new Promise((resolve, reject) => {
@@ -210,9 +202,9 @@ function openSendPanel(host) {
   };
 
   const drain = async () => {
-    if (queue.some((item) => item.state === 'sending')) return;
+    if (queue.some((item) => item.state === 'sending') || !queue.some((item) => item.state === 'waiting')) return;
     host.dataset.busy = '1';
-    keepAwake(true);
+    const wakeLock = navigator.wakeLock?.request('screen').catch(() => null);
     let next;
     while ((next = queue.find((item) => item.state === 'waiting'))) {
       next.state = 'sending';
@@ -233,7 +225,7 @@ function openSendPanel(host) {
       render();
     }
     host.dataset.busy = '';
-    keepAwake(false);
+    wakeLock?.then((lock) => lock?.release());
   };
 
   const addFiles = (list) => {

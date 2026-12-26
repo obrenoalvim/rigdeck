@@ -103,3 +103,25 @@ test('uso guardado do Claude vence quando a janela de 5h renova, sem repetir con
   assert.equal(isUsageCacheFresh({ fetchedAt: reset + 1_000, result }, reset + 20_000), true);
   assert.equal(isUsageCacheFresh({ fetchedAt: reset, result: { claudeResetsAt: null } }, reset + 1_000), true);
 });
+
+test('renovar o login do Claude não apaga o login que o Claude Code gravou no meio da renovação', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rigdeck-login-'));
+  const arquivo = path.join(dir, '.credentials.json');
+  const login = (refreshToken: string) => JSON.stringify({ claudeAiOauth: { accessToken: 'a', refreshToken, expiresAt: 0 } });
+  fs.writeFileSync(arquivo, login('antigo'));
+  const antes = process.env.CLAUDE_CONFIG_DIR;
+  process.env.CLAUDE_CONFIG_DIR = dir;
+  t.after(() => {
+    if (antes === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = antes;
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 3_600_000 });
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    if (!url.includes('oauth/token')) return Response.json({ five_hour: { utilization: 10 } });
+    fs.writeFileSync(arquivo, login('do-claude-code'));
+    return Response.json({ access_token: 'b', refresh_token: 'do-rigdeck', expires_in: 3600 });
+  });
+  assert.strictEqual((await getClaudeSessionStats())?.claudePercent, 10);
+  assert.strictEqual(JSON.parse(fs.readFileSync(arquivo, 'utf8')).claudeAiOauth.refreshToken, 'do-claude-code');
+});

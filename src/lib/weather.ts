@@ -41,6 +41,7 @@ interface CachedForecast {
 }
 
 const FORECAST_TTL_MS = 10 * 60 * 1000;
+const TIMEOUT_MS = 10_000;
 const HOURS_SHOWN = 12;
 const CITIES_CACHED = 50;
 
@@ -89,7 +90,7 @@ export function shapeForecast(json: OpenMeteoForecast, now: Date): Omit<Forecast
 }
 
 async function fetchJson<T>(url: string): Promise<T> {
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!res.ok) throw new KeyedError('HTTP {codigo}', { codigo: res.status });
   return (await res.json()) as T;
 }

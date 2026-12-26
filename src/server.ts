@@ -1938,11 +1938,9 @@ if (process.env.NODE_ENV !== 'test') {
   async function scheduleTick(): Promise<void> {
     if (profiles.schedulePaused()) return;
     const due = dueNow(store.list(), new Date(), scheduleLast);
-    if (due.length === 0) return;
-    const monitors = await getMonitors();
     for (const preset of due) {
       try {
-        const results = await runPreset(preset, monitors, undefined, undefined, undefined, switchProfile);
+        const results = await runPreset(preset, await getMonitors(), undefined, undefined, undefined, switchProfile);
         log(`horário automático: "${preset.name}" executado`);
         const failed = results.filter((r) => !r.ok);
         if (failed.length) logError(`horário automático: "${preset.name}" falhas:`, JSON.stringify(failed));

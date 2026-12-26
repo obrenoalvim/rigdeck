@@ -24,3 +24,9 @@ test('parseTitle lê o título e decodifica entidades', () => {
   assert.equal(parseTitle('<title>GitHub · A mudança é constante · GitHub</title>'), 'GitHub');
   assert.equal(parseTitle('<title>Notion – The all-in-one workspace</title>'), 'Notion');
 });
+
+test('parseTitle decodifica entidades numéricas e com nome, e separa o título nelas', () => {
+  assert.equal(parseTitle('<title>Blog &#8211; Dicas de cozinha para iniciantes</title>'), 'Blog');
+  assert.equal(parseTitle('<title>Not&iacute;cias do dia &#x2014; Portal</title>'), 'Portal');
+  assert.equal(parseTitle('<title>Joe&#x27;s Pizza</title>'), "Joe's Pizza");
+});
