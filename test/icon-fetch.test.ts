@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 
 const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rigdeck-icon-cache-'));
 process.env.ICON_CACHE_DIR = cacheDir;
@@ -52,4 +53,39 @@ test('cacheKeyFor prioriza target sobre name (games com mesmo nome, targets dife
   const a = cacheKeyFor('Mesmo Nome', 'target-a');
   const b = cacheKeyFor('Mesmo Nome', 'target-b');
   assert.notStrictEqual(a, b);
+});
+
+test('lookupIcon guarda o resultado de todos os ícones buscados ao mesmo tempo', async (t) => {
+  fs.writeFileSync(path.join(cacheDir, 'index.json'), '{}');
+  t.mock.method(https, 'get', (_url: string, _options: unknown, onResponse: (res: unknown) => void) => {
+    const res = Object.assign(new EventEmitter(), { statusCode: 200, headers: {} });
+    setImmediate(() => {
+      onResponse(res);
+      res.emit('data', '{"items":[]}');
+      res.emit('end');
+    });
+    return new EventEmitter() as never;
+  });
+  await Promise.all([lookupIcon('Jogo A', null), lookupIcon('Jogo B', null), lookupIcon('Jogo C', null)]);
+  const index = JSON.parse(fs.readFileSync(path.join(cacheDir, 'index.json'), 'utf8'));
+  assert.deepEqual(Object.keys(index).sort(), ['Jogo A', 'Jogo B', 'Jogo C'].map((name) => cacheKeyFor(name, null)).sort());
+});
+
+test('lookupIcon acha a capa de jogo novo, que a Steam não serve mais no endereço antigo', async (t) => {
+  const atual = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3764200/abc/header.jpg';
+  t.mock.method(https, 'get', (url: string, _options: unknown, onResponse: (res: unknown) => void) => {
+    const corpo = url.includes('storesearch')
+      ? '{"items":[{"type":"app","id":1}]}'
+      : url.includes('appdetails?filters=basic&appids=3764200')
+        ? JSON.stringify({ 3764200: { success: true, data: { header_image: atual } } })
+        : url === atual
+          ? 'capa'
+          : null;
+    const res = Object.assign(Readable.from(corpo === null ? [] : [corpo]), { statusCode: corpo === null ? 404 : 200, headers: {} });
+    setImmediate(() => onResponse(res));
+    return new EventEmitter() as never;
+  });
+  const arquivo = await lookupIcon('Jogo Novo', 'steam://rungameid/3764200');
+  assert.ok(arquivo);
+  assert.strictEqual(fs.readFileSync(arquivo, 'utf8'), 'capa');
 });

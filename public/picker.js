@@ -11,6 +11,14 @@ export function iconSrcFor(target) {
   return null;
 }
 
+export function onCoverFail(img, name, target, giveUp) {
+  img.onerror = () => {
+    img.onerror = giveUp;
+    if (/^steam:/i.test(target)) img.src = `/api/icon/lookup?name=${encodeURIComponent(name)}&target=${encodeURIComponent(target)}`;
+    else giveUp();
+  };
+}
+
 export function acronymOf(name) {
   return name
     .split(/[\s\-:]+/)
@@ -97,7 +105,7 @@ export function makeIcon(name, target) {
   img.alt = '';
   img.loading = 'lazy';
   img.onload = () => img.classList.add('loaded');
-  img.onerror = () => img.remove();
+  onCoverFail(img, name, target, () => img.remove());
   img.src = src;
   wrap.append(img);
   return wrap;

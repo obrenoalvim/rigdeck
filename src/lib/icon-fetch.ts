@@ -35,7 +35,7 @@ export function cacheKeyFor(name: string, target?: string | null): string {
   return crypto.createHash('sha1').update(target || name).digest('hex');
 }
 
-function httpsGetJson(url: string, redirectsLeft = 5): Promise<{ items?: Array<{ type: string; id: number }> }> {
+function httpsGetJson<T>(url: string, redirectsLeft = 5): Promise<T> {
   return new Promise((resolve, reject) => {
     const req = https
       .get(url, { headers: { 'User-Agent': 'rigdeck' }, timeout: HTTP_TIMEOUT_MS }, (res) => {
@@ -88,6 +88,13 @@ function httpsDownload(url: string, destPath: string, redirectsLeft = 5): Promis
   });
 }
 
+async function searchAppId(name: string): Promise<number | undefined> {
+  const search = await httpsGetJson<{ items?: Array<{ type: string; id: number }> }>(
+    `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(name)}&cc=us&l=en`
+  );
+  return search.items?.find((it) => it.type === 'app')?.id;
+}
+
 export async function lookupIcon(name: string, target?: string | null): Promise<string | null> {
   if (!name) return null;
   ensureCacheDir();
@@ -98,21 +105,20 @@ export async function lookupIcon(name: string, target?: string | null): Promise<
   }
 
   try {
-    const search = await httpsGetJson(
-      `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(name)}&cc=us&l=en`
-    );
-    // A API devolve type:"app" pra jogo de verdade (nao "game" como seria de
-    const match = (search.items ?? []).find((it) => it.type === 'app');
-    if (!match) {
-      index[key] = null;
-      saveIndex(index);
+    const appId = /^steam:\/\/rungameid\/(\d{1,10})$/i.exec(target ?? '')?.[1] ?? (await searchAppId(name));
+    if (!appId) {
+      saveIndex({ ...loadIndex(), [key]: null });
       return null;
     }
     const fileName = `${key}.jpg`;
     const destPath = path.join(CACHE_DIR, fileName);
-    await httpsDownload(`https://cdn.cloudflare.steamstatic.com/steam/apps/${match.id}/header.jpg`, destPath);
-    index[key] = fileName;
-    saveIndex(index);
+    await httpsDownload(`https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/header.jpg`, destPath).catch(async () => {
+      const details = await httpsGetJson<Record<string, { data: { header_image: string } }>>(
+        `https://store.steampowered.com/api/appdetails?filters=basic&appids=${appId}`
+      );
+      await httpsDownload(details[appId]!.data.header_image, destPath);
+    });
+    saveIndex({ ...loadIndex(), [key]: fileName });
     return destPath;
   } catch {
     return null;

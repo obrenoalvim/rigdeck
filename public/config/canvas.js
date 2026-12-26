@@ -1,4 +1,4 @@
-import { iconSrcFor } from '../picker.js';
+import { iconSrcFor, onCoverFail } from '../picker.js';
 import { icon as glyph } from '../icon.js';
 import { slotCost } from '../tile-pages.js';
 import { ACTIONS } from './catalog.js';
@@ -44,9 +44,11 @@ export function buildKeyFace(preset) {
     icon.append(glyph(WIDGET_GLYPHS.get(preset.widget.type)));
   } else {
     let src = null;
+    let target = null;
     for (const step of preset.steps || []) {
       if (step.target) {
-        src = iconSrcFor(step.target);
+        target = step.target;
+        src = iconSrcFor(target);
         break;
       }
     }
@@ -54,10 +56,10 @@ export function buildKeyFace(preset) {
       const img = document.createElement('img');
       img.alt = '';
       img.src = src;
-      img.onerror = () => {
+      onCoverFail(img, preset.name, target, () => {
         icon.textContent = '';
         icon.append(document.createTextNode(monogram));
-      };
+      });
       icon.append(img);
     } else {
       icon.textContent = monogram;
