@@ -185,6 +185,8 @@ can be tested in isolation.
   microphone or one program; tap to mute.
 - **Presentation widget.** Next, back, start, black screen and exit for the slides in
   the front window, with a timer that counts up or down to your total time.
+- **Program shortcuts widget.** Big buttons with the keys of the program in focus on the PC
+  (browser tabs, VS Code, Explorer, and Copy, Paste, Undo, Save for the rest). Tap to send the key.
 - **Background photo.** Put your own photo behind the buttons, on each device. It never
   leaves that device.
 - **Photos and files to the PC.** The Send to PC widget also takes photos and files, up

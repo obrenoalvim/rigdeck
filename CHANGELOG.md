@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Program shortcuts widget: big buttons with the keys of the program in focus on the PC. Browsers (new, close, reopen and switch tabs, reload, find), VS Code, Explorer, and Copy, Paste, Undo, Redo, Save and Select all for other programs. Nothing closes a whole program, shuts down or deletes files. The phone checks the program in focus before sending a key and says so when it changed.
 - Local servers widget: the development servers open on the PC, with port and program. Open here shows the site you are building on the phone, when the server is open on the network. Stop asks first and checks that the program is still the same. Show all ports lists the rest.
 - Shut down later widget: the PC shuts down, sleeps or locks after 1 minute to 12 hours. The countdown is one for all devices. One minute before, a notice on every open deck has Cancel and 15 more minutes. If the PC slept past the time or the server stopped, nothing runs.
 - Keyboard in the Touchpad panel: type on the phone and the text goes to the program in front on the PC, with Esc, Tab, Enter, arrows and Ctrl, Alt, Shift and Win for the next key. What you type never goes to the log.
@@ -183,6 +184,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   tiles (CPU/RAM/disk/Claude) show.
 
 ### Changed
+- The program and game list loads about a third faster, with the same entries: the shortcut scan and the uninstall registry read skip the slow PowerShell cmdlets.
+- PowerShell helper scripts keep their compiled C# in a `type-cache` folder, so a new helper process starts without compiling it again.
+- Weather widget redesigned so nothing is cut: each size has its own layout, with the next hours beside the temperature on the wide one and today and tomorrow in two columns on the large one. The panel shows the city, the condition, a rain notice and feels-like, humidity and wind in separate boxes.
 - The Sound mixer gets its channels through the live stream it already used for the level bars, instead of asking every 2 seconds. A volume changed on the PC shows up in about a quarter of a second, and the list is only redrawn when something changed.
 - Opening the deck again no longer asks the server about files that did not
   change: only the page itself is checked.
@@ -195,6 +199,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 - Holding a button to close what it opened works every time: a finger that rolls a little no longer cancels the hold, holding over the icon no longer starts dragging the picture, and letting go no longer opens the program again. Moving a button now needs a slightly longer drag.
+- Clock with AM and PM, local servers with many ports and the battery notice no longer spill out of the small button.
 - Games released recently on Steam show their cover on the button, in the games list, in the program picker and in the editor. Steam moved those pictures and the old address no longer has them.
 - Renewing the Claude sign-in for the usage numbers no longer writes over a sign-in that Claude Code saved at the same moment.
 - Sending a file over 2 GB, or a very small one, no longer leaves the phone screen on until you leave the deck.

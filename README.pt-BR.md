@@ -187,6 +187,9 @@ cada uma isolada.
   do microfone ou de um programa; um toque silencia.
 - **Widget Apresentação.** Avançar, voltar, começar, tela preta e sair nos slides da
   janela da frente, com um cronômetro que conta para cima ou até o tempo total.
+- **Widget Atalhos do programa.** Botões grandes com as teclas do programa que está em foco
+  no PC (abas do navegador, VS Code, Explorador, e Copiar, Colar, Desfazer, Salvar nos demais).
+  Um toque envia a tecla.
 - **Foto de fundo.** Ponha uma foto sua atrás dos botões, em cada aparelho. Ela nunca
   sai do aparelho.
 - **Fotos e arquivos para o PC.** O widget Enviar para o PC também manda fotos e
