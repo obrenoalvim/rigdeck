@@ -3,7 +3,7 @@ import { showToast } from './toast.js';
 import { t } from './i18n.js';
 
 const HOLD_MS = 220;
-const SLOP_PX = 8;
+const SLOP_PX = 24;
 const EDGE_PX = 40;
 const SCROLL_STEP = 12;
 

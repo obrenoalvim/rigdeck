@@ -566,6 +566,14 @@ export const ACTIONS = [
     create: () => ({ name: t('Apresentação'), kind: 'widget', widget: { type: 'presentation', options: {} } })
   },
   {
+    id: 'widget-shortcuts',
+    glyph: 'keyboard',
+    label: 'Atalhos do programa',
+    icon: '⌨️',
+    category: 'Widgets',
+    create: () => ({ name: t('Atalhos do programa'), kind: 'widget', widget: { type: 'shortcuts', options: {} } })
+  },
+  {
     id: 'widget-sleep-timer',
     glyph: 'power',
     label: 'Desligar depois',

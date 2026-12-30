@@ -1,5 +1,6 @@
 import dns from 'node:dns/promises';
 import net from 'node:net';
+import { decodeEntities } from './feed.js';
 
 const MAX_BYTES = 1_500_000;
 
@@ -16,7 +17,7 @@ export function isPrivateAddress(ip: string): boolean {
 export function parseTitle(html: string): string | null {
   const title = /<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1].trim();
   if (!title) return null;
-  const clean = title.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ');
+  const clean = decodeEntities(title).replace(/\s+/g, ' ').trim();
   const parts = clean.split(/\s+[|·•–—-]\s+/).filter(Boolean);
   return parts.reduce((short, part) => (part.length < short.length ? part : short), parts[0] ?? clean);
 }

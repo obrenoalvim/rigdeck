@@ -5,11 +5,11 @@ import { wirePress } from '../public/press.js';
 
 function botao(t: TestContext, hasDouble = false) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  const ouvintes = new Map<string, (e?: unknown) => void>();
+  const ouvintes = new Map<string, ((e?: unknown) => void)[]>();
   const btn = {
     onclick: () => {},
     classList: { add: () => {}, remove: () => {} },
-    addEventListener: (tipo: string, fn: (e?: unknown) => void) => ouvintes.set(tipo, fn),
+    addEventListener: (tipo: string, fn: (e?: unknown) => void) => ouvintes.set(tipo, [...(ouvintes.get(tipo) ?? []), fn]),
   };
   const acoes: string[] = [];
   wirePress(btn, {
@@ -17,7 +17,7 @@ function botao(t: TestContext, hasDouble = false) {
     onTap: (variante?: string) => acoes.push(variante ?? 'simples'),
     onHold: () => acoes.push('encerrar'),
   });
-  const evento = (tipo: string, e?: unknown) => ouvintes.get(tipo)?.(e);
+  const evento = (tipo: string, e?: unknown) => ouvintes.get(tipo)?.forEach((fn) => fn(e));
   const toque = () => {
     evento('touchstart');
     evento('touchend');
@@ -89,4 +89,49 @@ test('Enter preso cancela a repetição do teclado no botão do deck', (t) => {
     cancelados.push(cancelado);
   }
   assert.deepEqual(cancelados, [false, true]);
+});
+
+const dedo = (clientX: number, clientY = 100) => ({ touches: [{ clientX, clientY }], cancelable: true, preventDefault: () => {} });
+
+test('dedo que treme durante o segurar ainda encerra', (t) => {
+  const { acoes, evento, passar } = botao(t);
+  evento('touchstart', dedo(100));
+  passar(200);
+  evento('touchmove', dedo(112, 106));
+  passar(200);
+  evento('touchmove', dedo(95, 98));
+  passar(300);
+  assert.deepEqual(acoes, ['encerrar']);
+});
+
+test('deslizar o dedo ou começar a arrastar o botão não encerra', (t) => {
+  const { acoes, evento, passar } = botao(t);
+  evento('touchstart', dedo(100));
+  passar(100);
+  evento('touchmove', dedo(140));
+  passar(1000);
+  evento('touchstart', dedo(100));
+  passar(300);
+  evento('touchmove', {});
+  passar(1000);
+  assert.deepEqual(acoes, []);
+});
+
+test('segurar e soltar não abre de novo com o mouse simulado pelo toque', (t) => {
+  const { btn, acoes, evento, passar } = botao(t);
+  evento('touchstart', dedo(100));
+  passar(700);
+  evento('touchend');
+  evento('mousedown');
+  evento('mouseup');
+  btn.onclick();
+  passar(1000);
+  assert.deepEqual(acoes, ['encerrar']);
+});
+
+test('segurar em cima do ícone não vira arraste de imagem', (t) => {
+  const { evento } = botao(t);
+  let cancelado = false;
+  evento('dragstart', { preventDefault: () => (cancelado = true) });
+  assert.equal(cancelado, true);
 });

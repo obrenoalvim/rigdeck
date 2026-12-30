@@ -1,5 +1,6 @@
 import { registerWidget } from './registry.js';
 import { api } from '../api.js';
+import { onCoverFail } from '../picker.js';
 import { showToast } from '../toast.js';
 import { t } from '../i18n.js';
 
@@ -36,7 +37,7 @@ function coverOf(game) {
   img.loading = 'lazy';
   img.alt = '';
   img.src = game.art;
-  img.onerror = () => img.replaceWith(fallbackCover(game.name));
+  onCoverFail(img, game.name, game.target, () => img.replaceWith(fallbackCover(game.name)));
   return img;
 }
 

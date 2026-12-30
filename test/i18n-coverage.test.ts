@@ -29,6 +29,7 @@ const FILES = [
   'widgets/widget-save.js', 'widgets/widget-save-core.js', 'widgets/worldclock.js', 'widgets/worldclock-core.js',
   'widgets/presentation.js', 'widgets/presentation-core.js', 'widgets/volume.js', 'widgets/volume-core.js',
   'widgets/sleep-timer.js', 'widgets/sleep-timer-core.js', 'sleep-warn.js',
+  'widgets/shortcuts.js', 'widgets/shortcuts-core.js',
 ];
 const HTML_FILES = ['index.html', 'config/index.html', 'aprovacao.html'];
 const ACCENT_EXCEPTIONS = ['hábitos', 'água', 'Mídia', 'Olá!', 'Música (V)', 'Área de Trabalho'];
@@ -37,6 +38,9 @@ const DYNAMIC_KEYS = [
   'TODOS', 'APPS', 'JOGOS', 'STEAM', 'EPIC', 'Pequeno', 'Largo', 'Grande', 'Nenhum', 'Voz Feminina', 'Voz Masculina',
   'Hélio', 'Bebê', 'Robô', 'Rádio', 'Alien', 'Mutação', 'Silêncio', 'Plano', 'Passos (FPS)', 'Graves', 'Voz / Podcast', 'Música (V)',
   'Tempo', 'Jogos', 'Sistema', 'Dia a dia', 'Outros', 'hábitos', 'água', 'placar', 'tarefas', 'contador',
+  'Nova aba', 'Fechar aba', 'Reabrir aba', 'Próxima aba', 'Aba anterior', 'Recarregar', 'Buscar na página',
+  'Abrir arquivo', 'Paleta de comandos', 'Terminal', 'Salvar', 'Buscar em tudo',
+  'Nova pasta', 'Renomear', 'Voltar', 'Subir uma pasta', 'Copiar', 'Colar', 'Desfazer', 'Refazer', 'Selecionar tudo',
   'Abrir', 'Mídia', 'OBS', 'Organizar', 'Widgets', 'CPU', 'RAM', 'Disco', 'FPS (precisa do RivaTuner)', 'Claude 5h', 'Claude semanal',
   'Laranja', 'Ciano', 'Verde', 'Rosa', 'Violeta', 'Amarelo',
 ];

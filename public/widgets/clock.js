@@ -49,6 +49,7 @@ function paint(face, preset) {
   const { time, date } = clockText(new Date(), zone, { long });
   const [value, sub, place] = face.children;
   setText(value, time);
+  value.classList.toggle('widget-long', time.length > 5);
   setText(sub, date);
   setText(place, zoneName(zone));
 }

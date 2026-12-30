@@ -4,33 +4,13 @@
 
 ## Pending Changes
 
-### Picker: mark programs already on the deck / skip duplicates
-- **Category:** Feature
-- **Flagged by:** UX, PO
-- **Source:** WinDock's picker behavior; code read of `public/picker.js`, `createMany` in `public/editor.js`
-- **What:** Programs that already have a launcher preset show a "NO DECK" badge in the picker, and "ADICIONAR PROGRAMAS" skips duplicates instead of creating a second tile.
-- **Where:** `public/picker.js` (row render), `public/editor.js` (`createMany`)
-- **Why:** Re-opening the picker next week, nothing tells you what you already added.
-- **Risk:** Needs a rule for "same program" (first step target match) — product call.
-- **Effort:** Low
-
-### Picker: bulk-add into a new folder
-- **Category:** Feature
-- **Flagged by:** PM, UX
-- **Source:** code read
-- **What:** After multi-select, offer "criar pasta com estes" so 8 games become one folder tile instead of 8 loose tiles.
-- **Where:** `public/editor.js` (`add-programs` handler)
-- **Why:** Adding many programs clutters the root grid.
-- **Risk:** Changes the add flow; choose default (loose vs folder).
-- **Effort:** Low
-
-### npm audit: fastify / fast-uri advisories (transitive)
-- **Category:** Dependency
-- **Source:** `npm audit`, 2026-09-12
-- **What:** `fastify@5.11.3` has 2 moderate advisories (schema validation bypass via root primitive coercion mismatch, X-Forwarded-* spoofing under trustProxy hop-count). Its transitive `fast-uri` (via `@fastify/ajv-compiler`/`ajv`) has several high SSRF/host-confusion advisories in URI parsing. `npm audit fix` resolves both by bumping `fastify` within its `^5.0.0` range.
-- **Where:** `package.json` (`fastify` dependency), `node_modules/fastify`, `node_modules/**/fast-uri` (transitive)
-- **Why:** Neither looks practically exploitable here: RigDeck doesn't set `trustProxy` (X-Forwarded spoofing needs it) and doesn't declare any Fastify route `schema` (see the schema-validation TODO below), so the AJV/fast-uri URI-parsing path they patch isn't in RigDeck's request path today. Still flagging per the "do not upgrade dependencies" instruction for this pass rather than running `npm audit fix` unreviewed.
-- **Risk:** Low actual exposure given current usage; low-risk fix (`npm audit fix`, no major bump) once someone signs off.
+### Hold to close ignores the alternate action
+- **Category:** Bug / Product
+- **Flagged by:** QA, PO
+- **What:** `POST /api/presets/:id/kill` closes the programs of `steps` and `doubleSteps`, never the ones in `altSteps`.
+- **Where:** `src/server.ts`, kill route.
+- **Why:** A program opened by the alternate side of a button stays open after holding it.
+- **Risk:** When the two sides use different programs, closing both may end one the user opened by hand. Needs a decision.
 - **Effort:** Low
 
 ### No CI workflow
@@ -40,15 +20,6 @@
 - **Where:** `.github/workflows/` (missing)
 - **Why:** Adding a GitHub Actions workflow is infra, not a drive-by fix — wanted a human call on runner OS. The app itself is Windows-only (Win32 API via PowerShell), but the test suite's assertions didn't look OS-specific on read; that needs confirming on an actual Linux/`windows-latest` runner before picking one, not assumed.
 - **Risk:** None to existing behavior; just automation scope creep for a "safe changes only" pass.
-- **Effort:** Low
-
-### Orphaned PowerShell child process on dev-server restart
-- **Category:** Bug
-- **Source:** code read, src/lib/audio.ts:143-171
-- **What:** `startMeterStream()` spawns a resident `powershell.exe audio-meters-stream.ps1` process while the audio mixer's VU meter is subscribed. It's only killed via `subscribeMeters()`'s returned unsubscribe (SSE `close`/`error`) or when the process exits on its own. There's no `process.on('SIGINT'/'SIGTERM', ...)` handler in `src/server.ts` to kill it on shutdown.
-- **Where:** `src/lib/audio.ts:136-171`, `src/server.ts` (no shutdown hook currently)
-- **Why:** `npm run dev` (tsx watch) sends a programmatic SIGTERM to the old process on file change, not a console Ctrl+C — child processes in a different process group don't get that signal automatically. If the mixer was open when a dev restart happens, the old `powershell.exe` can be left running indefinitely.
-- **Risk:** Low blast radius (dev-only edge case, self-limiting since ref-count means at most one leaked process per restart-while-mixer-open), but a graceful-shutdown handler touches process lifecycle — wanted a human call on whether to add `app.close()` + explicit `meterProcess?.kill()` on SIGINT/SIGTERM, or leave as is since it's dev-only.
 - **Effort:** Low
 
 ### No Fastify route schema validation
@@ -68,36 +39,6 @@
 - **Why:** `npm audit` shows 0 vulnerabilities, so this is routine hygiene, not urgent. TypeScript's major bump in particular needs a manual look at breaking changes before touching `tsconfig.json`.
 - **Risk:** Low for the tsx patch; unknown for the two major bumps until changelogs are checked.
 - **Effort:** Low (tsx) / Medium (typescript, @types/node)
-
-### Editor /config/: properties beside the keys on wide screens
-- **Category:** UI-UX
-- **Flagged by:** UX, UI, PM
-- **Source:** headless run at 1366x768; Elgato made its property inspector resizable to show more without scrolling ([release notes](https://www.softpedia.com/progChangelog/Stream-Deck-Changelog-259226.html))
-- **What:** At >= 1200px use three columns (keys | properties | actions) instead of putting the properties under the keys. Keys and the open key's properties stay on screen together.
-- **Where:** `public/config/config.css` (`.pe-main` grid areas, new `@media (min-width:1200px)`)
-- **Why:** Today the properties start at y=540, so every edit means scrolling down and back up to pick the next key, while ~400px between the columns sits empty.
-- **Risk:** Layout change; check 1024-1200px and the landscape phone rule.
-- **Effort:** Low
-
-### Editor /config/: phone shows the properties far below 15 empty slots
-- **Category:** UI-UX
-- **Flagged by:** UX, UI
-- **Source:** headless run at 500x844
-- **What:** On narrow screens (4 columns) pad the empty slots only to complete the last row (today 15 slots leave a ragged 3-slot row) and scroll the properties into view when a key is tapped, or open them as a bottom sheet like the actions list.
-- **Where:** `public/config/canvas.js` (`renderKeys` total), `public/config/main.js` (`onSelect`)
-- **Why:** Tapping a key on the phone changes nothing visible: the properties start around y=640, below the fold.
-- **Risk:** Behavior choice (scroll vs sheet); the deck page has its own per-page counts, keep both consistent.
-- **Effort:** Low
-
-### Editor /config/: reorder keys on touch
-- **Category:** UI-UX
-- **Flagged by:** QA, UX
-- **Source:** code read of `public/config/canvas.js` (native HTML5 drag and drop, which mobile browsers do not fire on touch)
-- **What:** Add "mover para a esquerda/direita" buttons in the properties head, or pointer-event drag like `public/tile-drag.js` on the deck.
-- **Where:** `public/config/inspector.js`, `public/config/main.js` (`moveKey` already exists)
-- **Why:** On the phone there is no way to change key order in the editor.
-- **Risk:** New control in the inspector; pick buttons vs drag.
-- **Effort:** Low (buttons) / Medium (drag)
 
 ### Editor /config/: name new Site keys from the URL
 - **Category:** UI-UX

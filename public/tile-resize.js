@@ -88,7 +88,7 @@ export function enableTileResize(grid, { metrics, onResize, blocked }) {
     Object.assign(ghost.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${target.width}px`, height: `${target.height}px` });
     if (size !== drag.size) navigator.vibrate?.(8);
     drag.size = size;
-    ghost.dataset.label = SIZES.find(([value]) => value === size)[1];
+    ghost.dataset.label = t(SIZES.find(([value]) => value === size)[1]);
   };
 
   const end = (keep) => {

@@ -14,7 +14,7 @@ import { remindersFace, repeatLabel, whenText } from '../public/widgets/reminder
 import { pointsText, scoreFace } from '../public/widgets/score-core.js';
 import { todoFace } from '../public/widgets/todo-core.js';
 import { detailText, sinceText, stateText } from '../public/widgets/uptime-core.js';
-import { humidityText, rainAlertText, shortDaysText, todayText, windText } from '../public/widgets/weather-core.js';
+import { feelsText, rainAlertText } from '../public/widgets/weather-core.js';
 import { formatBps, weatherInfo } from '../public/widgets/weather-codes.js';
 import { formatClock } from '../public/widgets/time-core.js';
 import { waterFace } from '../public/widgets/water-core.js';
@@ -113,10 +113,7 @@ test('tempo do site, clima, cidades e desempenho saem em inglês', () => {
     assert.equal(stateText('down'), 'Down');
     assert.equal(detailText({ state: 'error', code: 500 }), 'Error 500');
     assert.equal(sinceText(0, 180_000), '3 min ago');
-    assert.equal(humidityText(60), 'Humidity 60%');
-    assert.equal(windText(12), 'Wind 12 km/h');
-    assert.equal(todayText({ max: 20, min: 10 }), 'Today: 20° / 10°');
-    assert.equal(shortDaysText({ max: 20, min: 10 }, { max: 22, min: 12 }), 'Today 20/10° · Tomorrow 22/12°');
+    assert.equal(feelsText(24), 'Feels like: 24°');
     assert.equal(rainAlertText([{ time: '15:00', rain: 70 }]), 'Rain around 15:00 (70%)');
     assert.equal(weatherInfo(63).label, 'rain');
     assert.equal(diffText(0), 'same time');

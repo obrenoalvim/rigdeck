@@ -17,3 +17,4 @@ tabnews-post.md
 presets.*.json
 backups/
 antes-de-importar-*/
+type-cache/

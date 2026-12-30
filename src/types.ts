@@ -52,7 +52,7 @@ export interface Sound {
   keybind: string | null;
 }
 
-export const WIDGET_TYPES = ['stopwatch', 'timer', 'pomodoro', 'games', 'mic', 'weather', 'network', 'music', 'cs2', 'output', 'clock', 'notifications', 'countdown', 'todo', 'night-light', 'water', 'currency', 'disk', 'send', 'counter', 'draw', 'note', 'brightness', 'habits', 'perf', 'calendar', 'reminders', 'worldclock', 'interval', 'uptime', 'touchpad', 'feed', 'score', 'battery', 'servers', 'open-program', 'presentation', 'volume', 'sleep-timer'];
+export const WIDGET_TYPES = ['stopwatch', 'timer', 'pomodoro', 'games', 'mic', 'weather', 'network', 'music', 'cs2', 'output', 'clock', 'notifications', 'countdown', 'todo', 'night-light', 'water', 'currency', 'disk', 'send', 'counter', 'draw', 'note', 'brightness', 'habits', 'perf', 'calendar', 'reminders', 'worldclock', 'interval', 'uptime', 'touchpad', 'feed', 'score', 'battery', 'servers', 'open-program', 'presentation', 'volume', 'sleep-timer', 'shortcuts'];
 
 export const STATE_SOURCES = ['obs-mic', 'obs-record', 'obs-stream', 'mic-muted', 'master-muted'] as const;
 
