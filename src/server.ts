@@ -30,6 +30,7 @@ import { isLocalHost, isSameOrigin, parseAllowedHosts } from './lib/origin.js';
 import { emit, subscribe, subscriberCount } from './lib/events.js';
 import { translateKeybind } from './lib/keybind.js';
 import { isPresentationKey, presentationSendKey } from './lib/presentation.js';
+import { decideShortcut, shortcutView } from './lib/shortcuts.js';
 import {
   getAudioState,
   setAudioVolume,
@@ -1768,6 +1769,39 @@ app.post<{ Body: { key?: unknown } }>('/api/presentation/key', async (request, r
   const key = request.body?.key;
   if (!isPresentationKey(key)) return reply.code(400).send(bodyOf('tecla não permitida na apresentação: {tecla}', { tecla: String(key) }));
   return sendKey(presentationSendKey(key));
+});
+
+async function foregroundName(): Promise<string | null> {
+  const found = JSON.parse(await runPsScript('fast', 'get-foreground-process.ps1', {}, 5000));
+  if (!found.ok) throw new Error('não consegui ler o programa em foco');
+  return found.processName ?? null;
+}
+
+app.get('/api/shortcuts', async (_request, reply) => {
+  try {
+    return shortcutView(await foregroundName());
+  } catch (e) {
+    logError('GET /api/shortcuts failed:', (e as Error).message);
+    return reply.code(500).send(errorBody(e));
+  }
+});
+
+app.post('/api/shortcuts/key', async (request, reply) => {
+  let focused: string | null;
+  try {
+    focused = await foregroundName();
+  } catch (e) {
+    logError('POST /api/shortcuts/key failed:', (e as Error).message);
+    return reply.code(500).send(errorBody(e));
+  }
+  const decision = decideShortcut(request.body, focused);
+  if (!decision.ok) return reply.code(decision.status).send({ error: decision.error });
+  const result = await sendKey(decision.keys);
+  if (!result.ok) {
+    logError('POST /api/shortcuts/key falhou:', result.error ?? '');
+    return reply.code(500).send({ error: 'não consegui enviar o atalho' });
+  }
+  return { ok: true };
 });
 
 app.get('/api/states', async () => currentStates);

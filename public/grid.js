@@ -27,6 +27,7 @@ import './widgets/night-light.js';
 import './widgets/water.js';
 import './widgets/counter.js';
 import './widgets/presentation.js';
+import './widgets/shortcuts.js';
 import './widgets/score.js';
 import './widgets/currency.js';
 import './widgets/uptime.js';
