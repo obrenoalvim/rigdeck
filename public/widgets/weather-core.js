@@ -5,23 +5,10 @@ const RAIN_SHOWN_MIN = 10;
 const RAIN_ALERT_MIN = 50;
 const WEATHER_RETRY_MS = 30000;
 
-const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
+export const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
 
 export function shouldRetryWeather(weather, askedAt, now) {
   return weather === null && now - askedAt >= WEATHER_RETRY_MS;
-}
-
-export function joinParts(...parts) {
-  const shown = parts.filter(Boolean);
-  return shown.length ? shown.join(' · ') : '';
-}
-
-export function humidityText(humidity) {
-  return isNumber(humidity) ? t('Umidade {valor}%', { valor: humidity }) : null;
-}
-
-export function windText(wind) {
-  return isNumber(wind) ? t('Vento {valor} km/h', { valor: wind }) : null;
 }
 
 export function tempText(temp) {
@@ -42,19 +29,12 @@ export function nowText(current) {
 
 const hasRange = (day) => isNumber(day?.max) && isNumber(day?.min);
 
-export function todayText(today) {
-  return hasRange(today) ? t('Hoje: {max}° / {min}°', { max: today.max, min: today.min }) : null;
+export function rangeText(day) {
+  return hasRange(day) ? `${day.max}° / ${day.min}°` : null;
 }
 
-export function tomorrowText(next) {
-  if (!hasRange(next)) return null;
-  return [t('Amanhã: {max}° / {min}°', { max: next.max, min: next.min }), emojiText(next.code)].filter(Boolean).join(' ');
-}
-
-export function shortDaysText(today, next) {
-  const short = (label, day) => (hasRange(day) ? `${label} ${day.max}/${day.min}°` : null);
-  const tomorrow = [short(t('Amanhã'), next), hasRange(next) && emojiText(next.code)].filter(Boolean).join(' ');
-  return joinParts(short(t('Hoje'), today), tomorrow);
+export function tileHour(time) {
+  return `${Number(time.slice(-5, -3))}h`;
 }
 
 export function rainChanceText(rain) {

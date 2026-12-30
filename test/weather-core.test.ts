@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 // @ts-expect-error módulo do front (JS puro, sem tipos)
-import { joinParts, humidityText, windText, tempText, feelsText, nowText, todayText, tomorrowText, shortDaysText, rainChanceText, rainAlertText, otherZoneText, shouldRetryWeather } from '../public/widgets/weather-core.js';
+import { tempText, feelsText, nowText, rangeText, tileHour, rainChanceText, rainAlertText, otherZoneText, shouldRetryWeather } from '../public/widgets/weather-core.js';
 
 test('clima que falhou é pedido de novo só depois de 30 s', () => {
   assert.strictEqual(shouldRetryWeather(null, 1000, 30999), false);
@@ -20,16 +20,16 @@ test('temperatura, sensação e agora omitem campo nulo', () => {
   assert.strictEqual(nowText({ temp: null, code: null, isDay: true }), '');
 });
 
-test('tomorrowText e shortDaysText omitem dia sem temperatura', () => {
-  const today = { max: 31, min: 18 };
-  const next = { max: 30, min: 17, code: 63 };
-  const empty = { max: null, min: null, code: 63 };
-  assert.strictEqual(tomorrowText(next), 'Amanhã: 30° / 17° 🌧️');
-  assert.strictEqual(tomorrowText({ ...next, code: null }), 'Amanhã: 30° / 17°');
-  assert.strictEqual(tomorrowText(empty), null);
-  assert.strictEqual(shortDaysText(today, next), 'Hoje 31/18° · Amanhã 30/17° 🌧️');
-  assert.strictEqual(shortDaysText(today, empty), 'Hoje 31/18°');
-  assert.strictEqual(shortDaysText({ max: null, min: null }, empty), '');
+test('rangeText exige máxima e mínima', () => {
+  assert.strictEqual(rangeText({ max: 31, min: 18 }), '31° / 18°');
+  assert.strictEqual(rangeText({ max: 0, min: -4 }), '0° / -4°');
+  assert.strictEqual(rangeText({ max: null, min: 18 }), null);
+  assert.strictEqual(rangeText(undefined), null);
+});
+
+test('tileHour encurta a hora para caber no botão', () => {
+  assert.strictEqual(tileHour('15:00'), '15h');
+  assert.strictEqual(tileHour('00:00'), '0h');
 });
 
 test('rainAlertText usa a primeira hora com 50% ou mais', () => {
@@ -52,24 +52,6 @@ test('rainChanceText só aparece a partir de 10%', () => {
   assert.strictEqual(rainChanceText(9), null);
   assert.strictEqual(rainChanceText(10), '💧 10%');
   assert.strictEqual(rainChanceText(null), null);
-});
-
-test('humidityText e windText ignoram valor ausente ou inválido', () => {
-  assert.strictEqual(humidityText(62), 'Umidade 62%');
-  assert.strictEqual(windText(14), 'Vento 14 km/h');
-  assert.strictEqual(humidityText(null), null);
-  assert.strictEqual(windText(Number.NaN), null);
-});
-
-test('todayText exige máxima e mínima', () => {
-  assert.strictEqual(todayText({ max: 31, min: 18 }), 'Hoje: 31° / 18°');
-  assert.strictEqual(todayText({ max: null, min: 18 }), null);
-  assert.strictEqual(todayText(undefined), null);
-});
-
-test('joinParts junta só o que existe', () => {
-  assert.strictEqual(joinParts('Umidade 62%', null, 'Vento 14 km/h'), 'Umidade 62% · Vento 14 km/h');
-  assert.strictEqual(joinParts(null, null), '');
 });
 
 test('otherZoneText some no mesmo fuso do aparelho e aparece em fuso diferente', () => {

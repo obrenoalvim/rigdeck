@@ -82,7 +82,7 @@ function paint(face, data, preset) {
     return;
   }
   const view = batteryFace(devices);
-  face.replaceChildren(el('span', 'widget-value', view.value), el('span', 'widget-sub', view.sub));
+  face.replaceChildren(el('span', devices.length ? 'widget-value' : 'widget-value widget-long', view.value), el('span', 'widget-sub', view.sub));
   face.classList.toggle('battery-low', view.low);
 }
 

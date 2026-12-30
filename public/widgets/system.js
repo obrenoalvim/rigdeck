@@ -4,7 +4,7 @@ import { showToast } from '../toast.js';
 import { openModal } from '../picker.js';
 import { confirmDialog } from '../confirm.js';
 import { weatherInfo, formatBps } from './weather-codes.js';
-import { joinParts, humidityText, windText, tempText, feelsText, nowText, todayText, tomorrowText, shortDaysText, rainChanceText, rainAlertText, otherZoneText, shouldRetryWeather } from './weather-core.js';
+import { isNumber, tempText, feelsText, nowText, rangeText, tileHour, rainChanceText, rainAlertText, otherZoneText, shouldRetryWeather } from './weather-core.js';
 import { musicPosition, musicTime } from './music-core.js';
 import { activeIndex, parseLrc } from './lyrics-core.js';
 import { icon } from '../icon.js';
@@ -194,17 +194,28 @@ const weatherByCity = new Map();
 const weatherLoading = new Set();
 const weatherAt = new Map();
 
-function hourItem(h, withRain = false) {
+function hourItem(h, inPanel = false) {
   const item = el('div', 'weather-hour');
   item.append(
-    el('span', 'weather-hour-time', hourLabel(h.time)),
+    el('span', 'weather-hour-time', inPanel ? hourLabel(h.time) : tileHour(h.time)),
     el('span', 'weather-hour-icon', weatherInfo(h.code, h.isDay ?? isDayAt(h.time)).emoji)
   );
   const temp = tempText(h.temp);
   if (temp) item.append(el('span', 'weather-hour-temp', temp));
-  const rain = withRain ? rainChanceText(h.rain) : null;
+  const rain = inPanel ? rainChanceText(h.rain) : null;
   if (rain) item.append(el('span', 'weather-hour-rain', rain));
   return item;
+}
+
+function dayItems(weather) {
+  return [[t('Hoje'), weather.today], [t('Amanhã'), weather.tomorrow]].flatMap(([label, day]) => {
+    const range = rangeText(day);
+    if (!range) return [];
+    const item = el('div', 'weather-day');
+    const title = isNumber(day.code) ? `${label} ${weatherInfo(day.code).emoji}` : label;
+    item.append(el('span', 'weather-day-label', title), el('span', 'weather-day-range', range));
+    return [item];
+  });
 }
 
 function paintWeatherTile(face, weather) {
@@ -213,18 +224,14 @@ function paintWeatherTile(face, weather) {
   const size = tileSize(face);
   const feels = tileExtra(face, 'widget-sub tile-feels', Boolean(weather));
   const strip = tileExtra(face, 'weather-hours tile-hours', Boolean(weather) && size !== '1x1');
-  const tomorrow = tileExtra(face, 'widget-sub tile-tomorrow', Boolean(weather) && size === '2x2');
+  const days = tileExtra(face, 'weather-days', Boolean(weather) && size === '2x2');
   if (!weather) return setValue(value, t('Sem dados'));
   setValue(value, nowText(weather.current) || t('Sem dados'));
   const feelsLine = feelsText(weather.current.feels);
   feels.hidden = !feelsLine;
   setText(feels, feelsLine ?? '');
-  strip?.replaceChildren(...weather.hours.slice(0, size === '2x2' ? 6 : 4).map((h) => hourItem(h)));
-  if (tomorrow) {
-    const days = shortDaysText(weather.today, weather.tomorrow);
-    tomorrow.hidden = !days;
-    setText(tomorrow, days);
-  }
+  strip?.replaceChildren(...weather.hours.slice(0, size === '2x2' ? 5 : 4).map((h) => hourItem(h)));
+  days?.replaceChildren(...dayItems(weather));
 }
 
 export async function weatherNow(city) {
@@ -267,14 +274,13 @@ function openWeatherPanel(host, preset) {
   host.classList.add('widget-col');
   let city = preset.widget?.options?.city ?? '';
   const current = el('div', 'widget-big');
-  const feels = el('div', 'widget-sub');
-  const conditions = el('div', 'widget-sub');
+  const place = el('div', 'weather-place');
   const clock = el('div', 'widget-sub');
+  const rain = el('div', 'weather-alert');
+  const stats = el('div', 'weather-stats');
   const strip = el('div', 'weather-hours');
-  const rain = el('div', 'widget-sub');
-  const today = el('div', 'widget-sub');
-  const tomorrow = el('div', 'widget-sub');
-  host.append(current, feels, conditions, clock, strip, rain, today, tomorrow);
+  const days = el('div', 'weather-days');
+  host.append(current, place, clock, rain, stats, strip, days);
 
   let utcOffset = null;
   const tick = () => setText(clock, otherZoneText(utcOffset) ?? '');
@@ -285,21 +291,25 @@ function openWeatherPanel(host, preset) {
     tick();
     if (!weather) {
       current.textContent = t('Sem dados');
-      feels.textContent = '';
-      conditions.textContent = '';
-      strip.replaceChildren();
+      place.textContent = cityName(city);
       rain.textContent = '';
-      today.textContent = '';
-      tomorrow.textContent = '';
+      stats.replaceChildren();
+      strip.replaceChildren();
+      days.replaceChildren();
       return;
     }
-    current.textContent = nowText(weather.current);
-    feels.textContent = feelsText(weather.current.feels) ?? '';
-    conditions.textContent = joinParts(humidityText(weather.current.humidity), windText(weather.current.wind));
-    strip.replaceChildren(...weather.hours.slice(0, WEATHER_HOURS).map((h) => hourItem(h, true)));
+    const { temp, code, isDay, feels, humidity, wind } = weather.current;
+    current.textContent = nowText({ temp, code, isDay });
+    place.textContent = [cityName(city), isNumber(code) && weatherInfo(code, isDay).label].filter(Boolean).join(' · ');
     rain.textContent = rainAlertText(weather.hours) ?? '';
-    today.textContent = todayText(weather.today) ?? '';
-    tomorrow.textContent = tomorrowText(weather.tomorrow) ?? '';
+    stats.replaceChildren(...[[t('Sensação'), feels, '°'], [t('Umidade'), humidity, '%'], [t('Vento'), wind, ' km/h']].flatMap(([label, amount, unit]) => {
+      if (!isNumber(amount)) return [];
+      const item = el('div', 'weather-day');
+      item.append(el('span', 'weather-day-label', label), el('span', 'weather-day-range', `${amount}${unit}`));
+      return [item];
+    }));
+    strip.replaceChildren(...weather.hours.slice(0, WEATHER_HOURS).map((h) => hourItem(h, true)));
+    days.replaceChildren(...dayItems(weather));
   };
   let asked = 0;
   const load = () => {
