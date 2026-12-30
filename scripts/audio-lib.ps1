@@ -12,7 +12,8 @@
 # C# compilado isso nao acontece (chamada de vtable direta, resolvida em
 # compilacao), entao o PowerShell so chama metodos estaticos .NET comuns
 # (`[AudioLib.Core]::GetMasterVolume()` etc), nunca um `.Metodo()` num objeto COM.
-Add-Type -TypeDefinition @"
+if (-not (Test-Path function:Import-CachedType)) { . "$PSScriptRoot\type-cache.ps1" }
+Import-CachedType @"
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -350,7 +351,7 @@ namespace AudioLib {
         }
     }
 }
-"@ -ErrorAction Stop
+"@
 
 function Get-AudioState {
     $sessions = @([AudioLib.Core]::GetSessions() | ForEach-Object {

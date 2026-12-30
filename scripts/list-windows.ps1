@@ -1,4 +1,6 @@
-Add-Type -TypeDefinition @"
+if (-not (Test-Path function:Import-CachedType)) { . "$PSScriptRoot\type-cache.ps1" }
+if (-not ('OpenWindowEnum' -as [type])) {
+Import-CachedType @"
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
@@ -43,6 +45,7 @@ public class OpenWindowEnum {
     }
 }
 "@
+}
 
 $result = @(foreach ($r in [OpenWindowEnum]::Collect()) {
     $proc = Get-Process -Id $r.pid -ErrorAction SilentlyContinue

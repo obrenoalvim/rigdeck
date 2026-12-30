@@ -11,6 +11,8 @@
 # padrao dele). Sem isso, upgrade seria ler o store.db (SQLite) e
 # descobrir o esquema de criptografia -- fora de escopo por ora.
 
+. "$PSScriptRoot\shortcut-scan.ps1"
+
 $results = New-Object System.Collections.Generic.List[object]
 
 # Palavras-chave pra classificar atalho solto (nao-Steam/Epic) como jogo --
@@ -32,17 +34,13 @@ $startMenus = @(
     "$env:USERPROFILE\Desktop",
     "C:\Users\Public\Desktop"
 )
-$shortcuts = foreach ($base in $startMenus) {
-    if (Test-Path $base) {
-        Get-ChildItem -Path $base -Filter *.lnk -Recurse -ErrorAction SilentlyContinue
-    }
-}
-foreach ($item in $shortcuts) {
+$shortcuts = [ShortcutScan]::Find([string[]]$startMenus)
+foreach ($path in $shortcuts) {
     try {
-        $target = $shell.CreateShortcut($item.FullName).TargetPath
-        $name = [System.IO.Path]::GetFileNameWithoutExtension($item.Name)
+        $target = $shell.CreateShortcut($path).TargetPath
+        $name = [System.IO.Path]::GetFileNameWithoutExtension($path)
         if ($target -and $target -match '\.exe$' -and (Test-Path $target) -and $name -notmatch '^(Uninstall|Desinstalar)') {
-            $looksLikeGame = ($item.FullName -match $gameKeywords) -or ($target -match $gameKeywords)
+            $looksLikeGame = ($path -match $gameKeywords) -or ($target -match $gameKeywords)
             $category = if ($looksLikeGame -and $name -notmatch $launcherNames) { 'game' } else { 'app' }
             $results.Add([PSCustomObject]@{ name = $name; target = $target; source = 'App'; category = $category })
         }
@@ -155,12 +153,16 @@ foreach ($key in $uninstallKeys) {
     if (Test-Path $key) {
         Get-ChildItem -Path $key -ErrorAction SilentlyContinue | ForEach-Object {
             try {
-                $p = Get-ItemProperty $_.PSPath
-                $source = if ($p.Publisher -match 'Electronic Arts') { 'EA' } elseif ($p.Publisher -match 'Blizzard Entertainment') { 'Battle.net' } else { $null }
-                if ($source -and $p.DisplayName -and $p.DisplayIcon -and $p.DisplayName -notmatch '^(EA app|EA|Battle\.net)$') {
-                    $exe = ($p.DisplayIcon -replace '"', '') -replace ',\d+$', ''
-                    if ($exe -match '\.exe$' -and (Test-Path $exe)) {
-                        $results.Add([PSCustomObject]@{ name = $p.DisplayName; target = $exe; source = $source; category = 'game' })
+                $publisher = $_.GetValue('Publisher')
+                $source = if ($publisher -match 'Electronic Arts') { 'EA' } elseif ($publisher -match 'Blizzard Entertainment') { 'Battle.net' } else { $null }
+                if ($source) {
+                    $displayName = $_.GetValue('DisplayName')
+                    $displayIcon = $_.GetValue('DisplayIcon')
+                    if ($displayName -and $displayIcon -and $displayName -notmatch '^(EA app|EA|Battle\.net)$') {
+                        $exe = ($displayIcon -replace '"', '') -replace ',\d+$', ''
+                        if ($exe -match '\.exe$' -and (Test-Path $exe)) {
+                            $results.Add([PSCustomObject]@{ name = $displayName; target = $exe; source = $source; category = 'game' })
+                        }
                     }
                 }
             } catch {}

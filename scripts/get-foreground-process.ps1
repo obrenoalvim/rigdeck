@@ -1,5 +1,6 @@
+if (-not (Test-Path function:Import-CachedType)) { . "$PSScriptRoot\type-cache.ps1" }
 if (-not ('Win32FgWindow' -as [type])) {
-    Add-Type @"
+    Import-CachedType @"
 using System;
 using System.Runtime.InteropServices;
 public class Win32FgWindow {
