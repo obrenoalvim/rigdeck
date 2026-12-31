@@ -18,6 +18,8 @@ Your phone opens a web page and controls your Windows PC over the local network:
 
 [Features](#features) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Stack](#stack) · [Usage](#usage) · [FAQ](#faq) · [Landing page](https://rigdeck.vercel.app)
 
+<img src=".github/demo.gif" alt="RigDeck demo: a tap on the phone opens apps on the PC monitors" width="860">
+
 </div>
 
 ---
