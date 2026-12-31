@@ -688,6 +688,25 @@ test('POST /api/fs/kill devolve ok:false pra arquivo sem processo conhecido', as
   assert.strictEqual(body.ok, false);
 });
 
+test('segurar pra fechar inclui o programa da ação alternada', async () => {
+  const criado = await (await api('/api/presets', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: 'Fechar alternada teste',
+      steps: [{ type: 'launch', target: 'C:\\rigdeck-teste-principal-x9k2.exe' }],
+      altSteps: [{ type: 'launch', target: 'C:\\rigdeck-teste-alternada-x9k2.exe' }],
+      altName: 'Outro',
+    }),
+  })).json();
+  const res = await api(`/api/presets/${criado.id}/kill`, { method: 'POST' });
+  assert.strictEqual(res.status, 200);
+  const { results } = (await res.json()) as { results: { step: string }[] };
+  const alvos = results.map((r) => r.step);
+  assert.ok(alvos.includes('C:\\rigdeck-teste-principal-x9k2.exe'));
+  assert.ok(alvos.includes('C:\\rigdeck-teste-alternada-x9k2.exe'));
+  await api(`/api/presets/${criado.id}`, { method: 'DELETE' });
+});
+
 test('POST /api/presets recusa passo de texto vazio ou acima de 2000 caracteres', async () => {
   const vazio = await api('/api/presets', {
     method: 'POST',

@@ -1913,7 +1913,7 @@ app.post<{ Params: { id: string } }>('/api/presets/:id/kill', async (request, re
   if (!preset) return reply.code(404).send({ error: 'not found' });
   log(`killing processes for preset "${preset.name}" (${preset.id})`);
   try {
-    const results = await killPreset({ ...preset, steps: [...(preset.steps ?? []), ...(preset.doubleSteps ?? [])] });
+    const results = await killPreset({ ...preset, steps: allSteps(preset) });
     log(`kill results for "${preset.name}":`, JSON.stringify(results));
     return { results };
   } catch (e) {
