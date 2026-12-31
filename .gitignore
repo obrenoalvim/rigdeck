@@ -18,3 +18,4 @@ presets.*.json
 backups/
 antes-de-importar-*/
 type-cache/
+TODO*.md
