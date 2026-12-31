@@ -17,15 +17,16 @@ const fsFolderDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rigdeck-fsfolder-'));
 fs.writeFileSync(path.join(fsFolderDir, 'nota.txt'), 'oi');
 fs.mkdirSync(path.join(fsFolderDir, 'sub'));
 
-const tempFile = path.join(os.tmpdir(), `server-test-presets-${Date.now()}.json`);
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rigdeck-testes-'));
+const tempFile = path.join(tempDir, 'server-presets.json');
 process.env.PRESETS_FILE = tempFile;
-const eqPresetsTempFile = path.join(os.tmpdir(), `server-test-eq-presets-${Date.now()}.json`);
+const eqPresetsTempFile = path.join(tempDir, 'server-eq-presets.json');
 process.env.EQ_PRESETS_FILE = eqPresetsTempFile;
-const eqRulesTempFile = path.join(os.tmpdir(), `server-test-eq-rules-${Date.now()}.json`);
+const eqRulesTempFile = path.join(tempDir, 'server-eq-rules.json');
 process.env.EQ_RULES_FILE = eqRulesTempFile;
-const approvalsTempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rigdeck-aparelhos-'));
+const approvalsTempDir = fs.mkdtempSync(path.join(tempDir, 'aparelhos-'));
 process.env.APPROVALS_FILE = path.join(approvalsTempDir, 'aparelhos.json');
-const receiveTempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rigdeck-receber-'));
+const receiveTempDir = fs.mkdtempSync(path.join(tempDir, 'receber-'));
 process.env.RECEIVE_DIR = receiveTempDir;
 process.env.NODE_ENV = 'test';
 
@@ -42,14 +43,8 @@ test.before(async () => {
 
 test.after(async () => {
   await app.close();
-  fs.rmSync(tempFile, { force: true });
-  fs.rmSync(tempFile.replace(/\.json$/i, '.profiles.json'), { force: true });
-  fs.rmSync(eqPresetsTempFile, { force: true });
-  fs.rmSync(eqRulesTempFile, { force: true });
   fs.rmSync(fsFolderDir, { recursive: true, force: true });
-  fs.rmSync(backupDirOf(tempFile), { recursive: true, force: true });
-  fs.rmSync(approvalsTempDir, { recursive: true, force: true });
-  fs.rmSync(receiveTempDir, { recursive: true, force: true });
+  fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5 });
 });
 
 const envioDeArquivo = (nome: string, headers: Record<string, string> = {}) => ({
