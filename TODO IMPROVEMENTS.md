@@ -4,24 +4,6 @@
 
 ## Pending Changes
 
-### Hold to close ignores the alternate action
-- **Category:** Bug / Product
-- **Flagged by:** QA, PO
-- **What:** `POST /api/presets/:id/kill` closes the programs of `steps` and `doubleSteps`, never the ones in `altSteps`.
-- **Where:** `src/server.ts`, kill route.
-- **Why:** A program opened by the alternate side of a button stays open after holding it.
-- **Risk:** When the two sides use different programs, closing both may end one the user opened by hand. Needs a decision.
-- **Effort:** Low
-
-### No CI workflow
-- **Category:** Refactor
-- **Source:** repo read — `.github/` only contains `screenshot.jpg`, no `.github/workflows/`
-- **What:** `npm test` and `npm run typecheck` both pass cleanly and cheaply (~2-3s), but nothing runs them automatically on push/PR. CONTRIBUTING.md asks contributors to "run `npm test` before pushing" on the honor system only.
-- **Where:** `.github/workflows/` (missing)
-- **Why:** Adding a GitHub Actions workflow is infra, not a drive-by fix — wanted a human call on runner OS. The app itself is Windows-only (Win32 API via PowerShell), but the test suite's assertions didn't look OS-specific on read; that needs confirming on an actual Linux/`windows-latest` runner before picking one, not assumed.
-- **Risk:** None to existing behavior; just automation scope creep for a "safe changes only" pass.
-- **Effort:** Low
-
 ### No Fastify route schema validation
 - **Category:** Refactor
 - **Source:** web research — Fastify 5 best practices (AJV-based route schemas are the framework's core perf/safety feature; RigDeck's routes validate manually and inline instead)
