@@ -198,6 +198,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Button editor redesigned like the Stream Deck app: keys on the left, searchable action list, properties of the selected key, autosave. Opens at `/config/` from the ⚙ button; the old CONFIG panel is gone.
 
 ### Fixed
+- Programs, their icons and their sounds work when the folder name has square brackets, like `Jogo [v1.2]`: they no longer vanish from the program list or lose the icon, and a sound no longer says "file not found".
 - Holding a button to close what it opened works every time: a finger that rolls a little no longer cancels the hold, holding over the icon no longer starts dragging the picture, and letting go no longer opens the program again. Moving a button now needs a slightly longer drag.
 - Clock with AM and PM, local servers with many ports and the battery notice no longer spill out of the small button.
 - Games released recently on Steam show their cover on the button, in the games list, in the program picker and in the editor. Steam moved those pictures and the old address no longer has them.

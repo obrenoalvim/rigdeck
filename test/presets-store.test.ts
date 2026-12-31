@@ -5,8 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { createStore, reorderSiblings } from '../src/lib/presets-store.js';
 
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rigdeck-presets-'));
+test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
 function tempFile(): string {
-  return path.join(os.tmpdir(), `presets-test-${Date.now()}-${Math.random()}.json`);
+  return path.join(dir, `${Date.now()}-${Math.random()}.json`);
 }
 
 test('list retorna vazio quando arquivo nao existe', () => {

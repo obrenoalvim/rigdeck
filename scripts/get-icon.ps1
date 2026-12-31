@@ -5,7 +5,7 @@ param(
 Add-Type -AssemblyName System.Drawing
 
 try {
-    if (-not (Test-Path $Path)) { exit 1 }
+    if (-not (Test-Path -LiteralPath $Path)) { exit 1 }
     $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($Path)
     if (-not $icon) { exit 1 }
     $bmp = $icon.ToBitmap()

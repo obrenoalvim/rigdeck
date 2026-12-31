@@ -19,7 +19,7 @@ param(
 # tempo todo (nao so durante o efeito) -- setup manual e estavel em vez de
 # troca dinamica por clique.
 try {
-    if (-not (Test-Path $Path)) {
+    if (-not (Test-Path -LiteralPath $Path)) {
         Write-Output (@{ ok = $false; error = 'arquivo nao encontrado' } | ConvertTo-Json -Compress)
         exit 0
     }

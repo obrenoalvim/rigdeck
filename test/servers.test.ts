@@ -1,14 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { checkKill, createServersReader, parseKill, parseScan, serverRows, serversDeps, type Scan } from '../src/lib/servers.js';
 
-process.env.APPROVALS_FILE = path.join(os.tmpdir(), `servers-test-aparelhos-${Date.now()}.json`);
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rigdeck-servers-'));
+process.env.APPROVALS_FILE = path.join(dir, 'aparelhos.json');
 process.env.NODE_ENV = 'test';
 const { app } = await import('../src/server.js');
-test.after(() => app.close());
+test.after(async () => {
+  await app.close();
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+});
 
 const DONO = 'PC-EXEMPLO\\usuario';
 const WINDOWS = 'C:\\Windows';

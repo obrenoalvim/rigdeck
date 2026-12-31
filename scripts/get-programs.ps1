@@ -39,7 +39,7 @@ foreach ($path in $shortcuts) {
     try {
         $target = $shell.CreateShortcut($path).TargetPath
         $name = [System.IO.Path]::GetFileNameWithoutExtension($path)
-        if ($target -and $target -match '\.exe$' -and (Test-Path $target) -and $name -notmatch '^(Uninstall|Desinstalar)') {
+        if ($target -and $target -match '\.exe$' -and (Test-Path -LiteralPath $target) -and $name -notmatch '^(Uninstall|Desinstalar)') {
             $looksLikeGame = ($path -match $gameKeywords) -or ($target -match $gameKeywords)
             $category = if ($looksLikeGame -and $name -notmatch $launcherNames) { 'game' } else { 'app' }
             $results.Add([PSCustomObject]@{ name = $name; target = $target; source = 'App'; category = $category })
@@ -56,7 +56,7 @@ $epicManifests = "$env:ProgramData\Epic\EpicGamesLauncher\Data\Manifests"
 if (Test-Path $epicManifests) {
     Get-ChildItem -Path $epicManifests -Filter *.item -ErrorAction SilentlyContinue | ForEach-Object {
         try {
-            $m = Get-Content $_.FullName -Raw | ConvertFrom-Json
+            $m = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
             # AppCategories tem "games" pros jogos de verdade e outra coisa
             # (ex: "plugins", "unrealengine") pras ferramentas que o Epic
             # Games Launcher tambem instala (Unreal Engine, Epic Online
@@ -85,8 +85,8 @@ try {
         $libraryPaths.Add($steamPath)
 
         $vdf = Join-Path $steamPath 'steamapps\libraryfolders.vdf'
-        if (Test-Path $vdf) {
-            $content = Get-Content $vdf -Raw
+        if (Test-Path -LiteralPath $vdf) {
+            $content = Get-Content -LiteralPath $vdf -Raw
             [regex]::Matches($content, '"path"\s+"([^"]+)"') | ForEach-Object {
                 $p = $_.Groups[1].Value -replace '\\\\', '\'
                 if ($libraryPaths -notcontains $p) { $libraryPaths.Add($p) }
@@ -97,10 +97,10 @@ try {
         $steamToolNames = '^(Steamworks Common Redistributables|Proton.*|Steam Linux Runtime.*|SteamVR)$'
         foreach ($lib in $libraryPaths) {
             $appsDir = Join-Path $lib 'steamapps'
-            if (Test-Path $appsDir) {
-                Get-ChildItem -Path $appsDir -Filter 'appmanifest_*.acf' -ErrorAction SilentlyContinue | ForEach-Object {
+            if (Test-Path -LiteralPath $appsDir) {
+                Get-ChildItem -LiteralPath $appsDir -Filter 'appmanifest_*.acf' -ErrorAction SilentlyContinue | ForEach-Object {
                     try {
-                        $acf = Get-Content $_.FullName -Raw
+                        $acf = Get-Content -LiteralPath $_.FullName -Raw
                         $appid = if ($_.Name -match 'appmanifest_(\d+)\.acf') { $Matches[1] } else { $null }
                         $name = if ($acf -match '"name"\s+"([^"]+)"') { $Matches[1] } else { $null }
                         $installdir = if ($acf -match '"installdir"\s+"([^"]+)"') { $Matches[1] } else { $null }
@@ -125,7 +125,7 @@ if (Test-Path $gogGames) {
     Get-ChildItem -Path $gogGames -ErrorAction SilentlyContinue | ForEach-Object {
         try {
             $g = Get-ItemProperty $_.PSPath
-            if ($g.gameName -and $g.exe -and (Test-Path $g.exe)) {
+            if ($g.gameName -and $g.exe -and (Test-Path -LiteralPath $g.exe)) {
                 $results.Add([PSCustomObject]@{ name = $g.gameName; target = $g.exe; source = 'GOG'; category = 'game' })
             }
         } catch {}
@@ -160,7 +160,7 @@ foreach ($key in $uninstallKeys) {
                     $displayIcon = $_.GetValue('DisplayIcon')
                     if ($displayName -and $displayIcon -and $displayName -notmatch '^(EA app|EA|Battle\.net)$') {
                         $exe = ($displayIcon -replace '"', '') -replace ',\d+$', ''
-                        if ($exe -match '\.exe$' -and (Test-Path $exe)) {
+                        if ($exe -match '\.exe$' -and (Test-Path -LiteralPath $exe)) {
                             $results.Add([PSCustomObject]@{ name = $displayName; target = $exe; source = $source; category = 'game' })
                         }
                     }
