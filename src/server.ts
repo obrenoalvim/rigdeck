@@ -1952,6 +1952,10 @@ if (process.env.NODE_ENV !== 'test') {
     log(`rigdeck server on ${address}`);
   });
 
+  setTimeout(() => {
+    getPrograms().catch((e) => logError('montagem da lista de programas falhou:', (e as Error).message));
+  }, 60_000).unref();
+
   startDeckHotkey(PORT);
 
   let eqAutoState: EqAutoState = { activeRuleId: null, savedBands: null, activeBands: null };
