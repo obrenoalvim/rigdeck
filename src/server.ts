@@ -19,6 +19,7 @@ import { clipboardHandler, readClipboardOnce } from './lib/clipboard.js';
 import { receiveFile } from './lib/receive.js';
 import { attachmentOf, OUTBOX_LIST_MAX, openOutbox, outboxBusy, OutboxGoneError, rangeOf, scanOutbox, takeOutboxSlot, type OpenedOutbox } from './lib/outbox.js';
 import { launch } from './lib/launch.js';
+import { coverStore } from './lib/cover.js';
 import { extractIcon } from './lib/icons.js';
 import { lookupIcon } from './lib/icon-fetch.js';
 import { KeyedError, bodyOf, errorBody, toBody, type MessageBody } from './lib/messages.js';
@@ -671,7 +672,7 @@ app.get('/api/media/now-playing', async (_request, reply) => {
   }
 });
 
-let coverCache: { key: string; mime: string | null; bytes: Buffer | null } | null = null;
+const coverOf = coverStore(async () => JSON.parse(await runPsScript('fast', 'get-media-cover.ps1', {}, 10000)));
 app.post<{ Body: { position?: number } }>('/api/media/seek', async (request, reply) => {
   const position = Number(request.body?.position);
   if (!Number.isFinite(position) || position < 0 || position > 86400) return reply.code(400).send({ error: 'posicao invalida' });
@@ -689,20 +690,11 @@ app.get('/api/media/cover', async (_request, reply) => {
   try {
     const np = JSON.parse(await runPsScript('fast', 'get-now-playing.ps1', {}, 8000));
     if (!np.ok || !np.title) return reply.code(404).send({ error: 'nada tocando' });
-    const key = `${np.title}|${np.artist ?? ''}`;
-    if (!coverCache || coverCache.key !== key) {
-      const cover = JSON.parse(await runPsScript('fast', 'get-media-cover.ps1', {}, 10000));
-      if (cover.error) return reply.code(500).send({ error: cover.error });
-      coverCache = {
-        key,
-        mime: cover.mime ?? null,
-        bytes: cover.mime ? Buffer.from(cover.base64, 'base64') : null,
-      };
-    }
-    if (!coverCache.bytes || !coverCache.mime) return reply.code(404).send({ error: 'sem capa' });
-    reply.header('Content-Type', coverCache.mime);
+    const cover = await coverOf(`${np.title}|${np.artist ?? ''}`);
+    if (!cover) return reply.code(404).send({ error: 'sem capa' });
+    reply.header('Content-Type', cover.mime);
     reply.header('Cache-Control', 'no-store');
-    return reply.send(coverCache.bytes);
+    return reply.send(cover.bytes);
   } catch (e) {
     return reply.code(500).send(errorBody(e));
   }

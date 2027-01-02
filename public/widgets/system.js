@@ -423,19 +423,37 @@ registerWidget({
   openPanel: openNetworkPanel,
 });
 
+const COVER_RETRY_MS = [2000, 5000, 15000];
+let coverSeq = 0;
+
+const coverUrl = (key) => `/api/media/cover?t=${encodeURIComponent(key)}&n=${++coverSeq}`;
+
 function setCover(img, np) {
   const key = np?.title ? `${np.title}|${np.artist ?? ''}` : '';
   if (img.dataset.key === key) return;
   img.dataset.key = key;
-  img.hidden = !key;
-  if (key) img.src = `/api/media/cover?t=${encodeURIComponent(key)}`;
+  img.dataset.tries = '0';
+  clearTimeout(img.coverTimer);
+  img.hidden = true;
+  if (key) img.src = coverUrl(key);
 }
 
 function coverImg(className) {
   const img = el('img', className);
   img.alt = '';
+  img.onload = () => {
+    img.hidden = false;
+  };
   img.onerror = () => {
     img.hidden = true;
+    const tries = Number(img.dataset.tries);
+    if (tries >= COVER_RETRY_MS.length) return;
+    const key = img.dataset.key;
+    img.coverTimer = setTimeout(() => {
+      if (!img.isConnected || img.dataset.key !== key) return;
+      img.dataset.tries = String(tries + 1);
+      img.src = coverUrl(key);
+    }, COVER_RETRY_MS[tries]);
   };
   return img;
 }
